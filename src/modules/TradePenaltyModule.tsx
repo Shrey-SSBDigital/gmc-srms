@@ -1,0 +1,586 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Camera, CheckCircle2, MapPin, Plus, QrCode, Search, ShieldAlert, Smartphone, Store, Tv } from 'lucide-react';
+import { useSrms } from '../context/SrmsContext';
+import { WARDS } from '../data/seedData';
+import { getRolePolicy } from '../engine/rbac';
+import { HoardingLicence, PenaltyCase, TradeLicence } from '../types/srms';
+import { DemoValueBadge, QrCodeSvg, SectionHeader, StatusBadge, formatINR, getWardName } from '../components/SharedUi';
+
+const TL_CATEGORIES = [
+  { label: 'Retail General', fee: 1000 },
+  { label: 'Hardware & Electronics', fee: 2000 },
+  { label: 'Restaurant & Cafe', fee: 2500 },
+  { label: 'Pharmacy & Clinic', fee: 3000 },
+  { label: 'Wholesale Depot', fee: 5000 },
+];
+
+export const TradePenaltyModule: React.FC = () => {
+  const navigate = useNavigate();
+  const {
+    persona,
+    properties,
+    tradeLicences,
+    penalties,
+    hoardings,
+    applyTradeLicence,
+    recordTradeLicenceInspection,
+    approveOrRenewTradeLicence,
+    createSmartPenalty,
+    remindOrEscalatePenalty,
+    payPenalty,
+    applyHoarding,
+    advanceHoardingStage,
+    detectUnauthorisedHoarding,
+    payTaxOrFee,
+  } = useSrms();
+
+  const policy = getRolePolicy(persona?.roleId);
+
+  const defaultTab = policy.canIssueSmartPenalty
+    ? 'smart_penalty'
+    : policy.canApplyTradeLicence || policy.canApproveTradeLicence
+      ? 'trade_licences'
+      : 'hoardings';
+
+  const [tab, setTab] = useState<'smart_penalty' | 'trade_licences' | 'hoardings'>(defaultTab);
+  useEffect(() => {
+    setTab(defaultTab);
+  }, [defaultTab]);
+
+  const [query, setQuery] = useState('');
+  const [selectedEst, setSelectedEst] = useState<TradeLicence>(tradeLicences[0]);
+  const [approvedPenalty, setApprovedPenalty] = useState(5000);
+  const [photoCaptured, setPhotoCaptured] = useState(true);
+  const [gpsCoords, setGpsCoords] = useState('26.15410° N, 91.73420° E');
+  const [remarks, setRemarks] = useState('Inspected premises; operating commercial shop without valid trade licence.');
+  const [ownerAck, setOwnerAck] = useState<PenaltyCase['ownerAckStatus']>('Digital Signature');
+
+  const [tlForm, setTlForm] = useState({
+    businessName: '',
+    ownerName: persona?.name ?? 'Meera Agarwal',
+    ownerPhone: '+91 98640 33112',
+    category: TL_CATEGORIES[0].label,
+    wardId: WARDS[3].id,
+    gmcPid: properties[3]?.gmcPid ?? 'GMC-EVZ-W04-0004',
+    docAttached: true,
+  });
+  const [tlError, setTlError] = useState('');
+
+  // Hoarding apply & detect forms
+  const [hAgency, setHAgency] = useState(persona?.name ?? 'Northeast Outdoor Media');
+  const [hLoc, setHLoc] = useState('');
+  const [hWard, setHWard] = useState(WARDS[0].id);
+  const [hSize, setHSize] = useState(300);
+  const [hType, setHType] = useState<HoardingLicence['type']>('Unipole');
+  const [unauthLoc, setUnauthLoc] = useState('');
+
+  const selectedTlCat = TL_CATEGORIES.find((c) => c.label === tlForm.category) ?? TL_CATEGORIES[0];
+
+  const computeMatrixPenalty = (est: TradeLicence) => {
+    if (est.status === 'Not Found') return { code: 'TL-NONE', label: 'No Trade Licence (Demo: ₹5,000)', amount: 5000 };
+    if (est.status === 'Suspended') return { code: 'TL-SUSPENDED', label: 'Suspended but Operating (Demo: ₹10,000)', amount: 10000 };
+    if (est.status === 'Expired') {
+      const amt = 2000 + Math.max(1, est.daysOverdue) * 50;
+      return { code: 'TL-EXPIRED', label: `Expired (${est.daysOverdue}d × ₹50 + ₹2,000 Demo)`, amount: amt };
+    }
+    return { code: 'TL-VALID', label: 'Valid Licence (₹0)', amount: 0 };
+  };
+
+  const matrixCalc = computeMatrixPenalty(selectedEst);
+
+  const filteredTL = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return tradeLicences;
+    return tradeLicences.filter(
+      (t) =>
+        t.tlNo.toLowerCase().includes(q) ||
+        t.businessName.toLowerCase().includes(q) ||
+        t.ownerName.toLowerCase().includes(q) ||
+        t.ownerPhone.toLowerCase().includes(q) ||
+        t.gmcPid.toLowerCase().includes(q)
+    );
+  }, [tradeLicences, query]);
+
+  const handleSelectEst = (tl: TradeLicence) => {
+    setSelectedEst(tl);
+    const calc = computeMatrixPenalty(tl);
+    setApprovedPenalty(calc.amount);
+    setGpsCoords(`${tl.gisLat.toFixed(5)}° N, ${tl.gisLng.toFixed(5)}° E`);
+  };
+
+  const handleIssuePenalty = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!photoCaptured || approvedPenalty <= 0 || !policy.canIssueSmartPenalty) return;
+    createSmartPenalty({
+      establishmentName: selectedEst.businessName,
+      ownerName: selectedEst.ownerName,
+      tlNo: selectedEst.status === 'Not Found' ? undefined : selectedEst.tlNo,
+      gmcPid: selectedEst.gmcPid,
+      wardId: selectedEst.wardId,
+      violationCode: matrixCalc.code,
+      violationLabel: matrixCalc.label,
+      systemCalculatedPenalty: matrixCalc.amount,
+      approvedPenalty,
+      gpsCoords,
+      remarks,
+      ownerAckStatus: ownerAck,
+    });
+  };
+
+  const handleApplyTradeLicence = (e: React.FormEvent) => {
+    e.preventDefault();
+    setTlError('');
+    if (!tlForm.businessName.trim()) {
+      setTlError('Please enter a Business / Establishment Name.');
+      return;
+    }
+    if (!tlForm.docAttached) {
+      setTlError('Please confirm premises document upload.');
+      return;
+    }
+    applyTradeLicence({
+      businessName: tlForm.businessName.trim(),
+      ownerName: tlForm.ownerName.trim() || persona?.name || 'Applicant',
+      ownerPhone: tlForm.ownerPhone.trim() || '+91 98640 00000',
+      category: selectedTlCat.label,
+      annualFee: selectedTlCat.fee,
+      wardId: tlForm.wardId,
+      gmcPid: tlForm.gmcPid,
+    });
+    setTlForm((prev) => ({ ...prev, businessName: '' }));
+  };
+
+  const showSmartPenaltyTab = policy.canIssueSmartPenalty || policy.canPayDues || policy.canEnforceAttachmentOrSealing || policy.canViewCommandDashboard;
+  const showTlTab = policy.canApplyTradeLicence || policy.canInspectTradeLicence || policy.canApproveTradeLicence || policy.canEnforceAttachmentOrSealing || policy.canViewCommandDashboard;
+  const showHoardingTab =
+    policy.canApplyHoarding ||
+    policy.canVerifyHoardingSite ||
+    policy.canManageHoarding ||
+    policy.canDetectUnauthorisedHoarding ||
+    policy.canEnforceAttachmentOrSealing ||
+    policy.canViewCommandDashboard;
+
+  return (
+    <div className="space-y-5">
+      <SectionHeader
+        title="Trade Licence, Mobile Field Penalty & Advertisement (Hoarding)"
+        subtitle="Full 2-part lifecycles: TL Apply → Inspection → Approve → Issue → Renew & Unlicensed Penalty → Remind → Enforcement; Hoarding Apply → RI Verify → Pay → Approve → Inspect → Renew/Transfer/Cancel & Unauthorised Removal."
+        sowRef="W6, W7, W8"
+        right={<DemoValueBadge label="TL ₹1k–₹5k · No TL ₹5k · Hoarding ₹10k+Removal (Demo)" />}
+      />
+
+      <div className="flex items-center gap-2 border-b border-slate-200 pb-2 flex-wrap">
+        {showTlTab && (
+          <button onClick={() => setTab('trade_licences')} className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${tab === 'trade_licences' ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 border border-slate-200'}`}>
+            Trade Licences ({tradeLicences.length})
+          </button>
+        )}
+        {showSmartPenaltyTab && (
+          <button onClick={() => setTab('smart_penalty')} className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${tab === 'smart_penalty' ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 border border-slate-200'}`}>
+            {policy.canIssueSmartPenalty ? 'Field Penalty Mobile App' : 'Penalty Notices & Enforcement'} ({penalties.length})
+          </button>
+        )}
+        {showHoardingTab && (
+          <button onClick={() => setTab('hoardings')} className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${tab === 'hoardings' ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 border border-slate-200'}`}>
+            Advertisement / Hoardings ({hoardings.length})
+          </button>
+        )}
+      </div>
+
+      {tab === 'trade_licences' && (
+        <div className="space-y-4">
+          {policy.canApplyTradeLicence && (
+            <form onSubmit={handleApplyTradeLicence} className="bg-white rounded-xl border border-indigo-200 p-4 shadow-sm space-y-3 text-xs">
+              <div className="flex items-center justify-between">
+                <h3 className="font-bold text-slate-900 text-sm flex items-center gap-1.5">
+                  <Plus className="w-4 h-4 text-indigo-600" /> Apply for Trade Licence with Fee
+                </h3>
+                <StatusBadge label={`Fee: ${formatINR(selectedTlCat.fee)}/yr (Demo)`} tone="indigo" />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <input value={tlForm.businessName} onChange={(e) => setTlForm({ ...tlForm, businessName: e.target.value })} placeholder="Business / Shop Name *" className="border border-slate-200 rounded-lg px-2.5 py-1.5" />
+                <select value={tlForm.category} onChange={(e) => setTlForm({ ...tlForm, category: e.target.value })} className="border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white">
+                  {TL_CATEGORIES.map((c) => (
+                    <option key={c.label} value={c.label}>{c.label} ({formatINR(c.fee)}/yr)</option>
+                  ))}
+                </select>
+                <select value={tlForm.wardId} onChange={(e) => setTlForm({ ...tlForm, wardId: e.target.value })} className="border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white">
+                  {WARDS.map((w) => (
+                    <option key={w.id} value={w.id}>Ward {w.number} · {w.name}</option>
+                  ))}
+                </select>
+                <input value={tlForm.ownerName} onChange={(e) => setTlForm({ ...tlForm, ownerName: e.target.value })} placeholder="Owner Name" className="border border-slate-200 rounded-lg px-2.5 py-1.5" />
+                <input value={tlForm.ownerPhone} onChange={(e) => setTlForm({ ...tlForm, ownerPhone: e.target.value })} placeholder="Mobile" className="border border-slate-200 rounded-lg px-2.5 py-1.5" />
+                <input value={tlForm.gmcPid} onChange={(e) => setTlForm({ ...tlForm, gmcPid: e.target.value })} placeholder="GMC-PID" className="border border-slate-200 rounded-lg px-2.5 py-1.5 font-mono" />
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="inline-flex items-center gap-2 text-slate-700 font-medium cursor-pointer">
+                  <input type="checkbox" checked={tlForm.docAttached} onChange={(e) => setTlForm({ ...tlForm, docAttached: e.target.checked })} />
+                  Premises proof uploaded &amp; Fee paid (Mock)
+                </label>
+                <button type="submit" className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold cursor-pointer">
+                  <Plus className="w-3.5 h-3.5" /> Submit Trade Licence Application
+                </button>
+              </div>
+              {tlError && <div className="text-rose-600 font-semibold">{tlError}</div>}
+            </form>
+          )}
+
+          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+            <div className="overflow-x-auto max-h-[480px]">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 sticky top-0">
+                  <tr>
+                    <th className="py-2.5 px-3 font-semibold">TL No / GMC-PID</th>
+                    <th className="py-2.5 px-3 font-semibold">Establishment &amp; Owner</th>
+                    <th className="py-2.5 px-3 font-semibold">Category / Fee</th>
+                    <th className="py-2.5 px-3 font-semibold">Status</th>
+                    <th className="py-2.5 px-3 font-semibold">Stage Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {tradeLicences.map((t) => (
+                    <tr key={t.tlNo} className="hover:bg-slate-50">
+                      <td className="py-2.5 px-3">
+                        <div className="font-mono font-bold text-indigo-700">{t.tlNo}</div>
+                        <div className="font-mono text-[11px] text-slate-500">{t.gmcPid}</div>
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <div className="font-semibold text-slate-900 flex items-center gap-1"><Store className="w-3.5 h-3.5 text-slate-400" /> {t.businessName}</div>
+                        <div className="text-[11px] text-slate-500">{t.ownerName} · {getWardName(t.wardId)}</div>
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <div>{t.category}</div>
+                        <div className="text-[11px] text-slate-500">{formatINR(t.annualFee)}/yr (Demo)</div>
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <StatusBadge
+                          label={`${t.status}${t.expiryDate !== '-' ? ` (${t.expiryDate})` : ''}`}
+                          tone={t.status === 'Valid' ? 'emerald' : ['Pending Inspection', 'Inspected', 'Expired'].includes(t.status) ? 'amber' : 'rose'}
+                        />
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <div className="flex gap-1.5 flex-wrap">
+                          {policy.canInspectTradeLicence && t.status === 'Pending Inspection' && (
+                            <button onClick={() => recordTradeLicenceInspection(t.tlNo)} className="px-2.5 py-1 rounded bg-sky-600 text-white text-[11px] font-semibold cursor-pointer">
+                              Record Inspection
+                            </button>
+                          )}
+                          {policy.canApproveTradeLicence && (t.status === 'Inspected' || t.status === 'Pending Inspection') && (
+                            <button onClick={() => approveOrRenewTradeLicence(t.tlNo, 'Valid')} className="px-2.5 py-1 rounded bg-emerald-600 text-white text-[11px] font-semibold cursor-pointer">
+                              Approve &amp; Issue
+                            </button>
+                          )}
+                          {(policy.canApplyTradeLicence || policy.canApproveTradeLicence) && t.status === 'Expired' && (
+                            <button onClick={() => approveOrRenewTradeLicence(t.tlNo, 'Valid')} className="px-2.5 py-1 rounded bg-indigo-600 text-white text-[11px] font-semibold cursor-pointer">
+                              Renew on Expiry
+                            </button>
+                          )}
+                          {(policy.canApproveTradeLicence || policy.canEnforceAttachmentOrSealing) && t.status === 'Valid' && (
+                            <button onClick={() => approveOrRenewTradeLicence(t.tlNo, 'Suspended')} className="px-2.5 py-1 rounded bg-rose-600 text-white text-[11px] font-semibold cursor-pointer">
+                              Suspend / Seal
+                            </button>
+                          )}
+                          {t.status === 'Valid' && (
+                            <button onClick={() => navigate(`/verify/${t.tlNo}`)} className="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-200 text-slate-700 text-[11px] cursor-pointer">
+                              <QrCode className="w-3 h-3" /> QR
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tab === 'smart_penalty' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {policy.canIssueSmartPenalty && (
+            <div className="lg:col-span-5 bg-slate-900 rounded-[2rem] p-3 shadow-xl border-4 border-slate-800">
+              <div className="bg-white rounded-[1.5rem] overflow-hidden">
+                <div className="bg-rose-700 text-white px-4 py-3 flex items-center justify-between">
+                  <div>
+                    <div className="text-[10px] uppercase tracking-wider text-rose-200">If No Valid Licence · Mobile Inspector</div>
+                    <div className="text-sm font-bold flex items-center gap-1.5"><Smartphone className="w-4 h-4" /> Smart Penalty Case</div>
+                  </div>
+                  <span className="text-[10px] bg-rose-800 px-2 py-0.5 rounded-full">{persona?.name.split(' ')[0]}</span>
+                </div>
+
+                <form onSubmit={handleIssuePenalty} className="p-4 space-y-3 text-xs max-h-[620px] overflow-y-auto">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">1. Search Shop (TL No, Name, Owner, Mobile, QR)</label>
+                    <div className="relative mb-2">
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" />
+                      <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search shop or TL..." className="w-full pl-8 pr-2 py-1.5 border border-slate-200 rounded-lg text-xs" />
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {filteredTL.slice(0, 6).map((t) => (
+                        <button
+                          type="button"
+                          key={t.tlNo}
+                          onClick={() => handleSelectEst(t)}
+                          className={`px-2 py-1 rounded border text-[11px] font-medium cursor-pointer ${
+                            selectedEst.tlNo === t.tlNo ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-700 border-slate-200'
+                          }`}
+                        >
+                          {t.businessName.split(' ')[0]} ({t.status})
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-slate-900">{selectedEst.businessName}</span>
+                      <StatusBadge label={selectedEst.status} tone={selectedEst.status === 'Valid' ? 'emerald' : selectedEst.status === 'Expired' ? 'amber' : 'rose'} />
+                    </div>
+                    <div className="text-[11px] text-slate-500 font-mono">{selectedEst.tlNo} · {selectedEst.gmcPid}</div>
+                  </div>
+
+                  <div className="p-3 rounded-xl border border-slate-200 space-y-2">
+                    <div className="flex items-center justify-between font-bold text-slate-800">
+                      <span>2. Capture Proof (GPS + Watermarked Photo)</span>
+                      <button type="button" onClick={() => setPhotoCaptured(true)} className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[11px] cursor-pointer">
+                        <Camera className="w-3 h-3" /> Capture
+                      </button>
+                    </div>
+                    {photoCaptured && (
+                      <div className="rounded-lg bg-slate-800 text-white p-2.5 text-[10px] font-mono space-y-0.5">
+                        <div className="flex justify-between text-emerald-400">
+                          <span className="flex items-center gap-1"><MapPin className="w-3 h-3" /> {gpsCoords}</span>
+                          <span>WATERMARKED</span>
+                        </div>
+                        <div className="text-slate-300">TS: {new Date().toLocaleString()} · Inspector: {persona?.name}</div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="font-bold text-slate-700">3. Matrix Penalty &amp; Officer Confirm</div>
+                    <div className="p-2 rounded bg-amber-50 border border-amber-200 text-[11px] text-amber-900">{matrixCalc.label}</div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div><span className="text-[10px] text-slate-500">System Calc</span><div className="font-bold">{formatINR(matrixCalc.amount)}</div></div>
+                      <div><span className="text-[10px] text-slate-500">Confirmed (₹)</span><input type="number" value={approvedPenalty} onChange={(e) => setApprovedPenalty(Number(e.target.value))} className="w-full border border-slate-200 rounded px-2 py-1 font-bold text-rose-700" /></div>
+                    </div>
+                  </div>
+
+                  <select value={ownerAck} onChange={(e) => setOwnerAck(e.target.value as PenaltyCase['ownerAckStatus'])} className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white text-xs">
+                    <option value="Digital Signature">Owner Digital Signature Captured</option>
+                    <option value="Refused (Photo Evidence)">Owner Refused (Photo Evidence Logged)</option>
+                  </select>
+                  <textarea rows={2} value={remarks} onChange={(e) => setRemarks(e.target.value)} className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs" />
+                  <button type="submit" disabled={approvedPenalty <= 0} className="w-full py-2 rounded-xl bg-rose-700 hover:bg-rose-800 disabled:opacity-40 text-white font-bold text-xs cursor-pointer">
+                    Issue Penalty Notice (e-Signed)
+                  </button>
+                </form>
+              </div>
+            </div>
+          )}
+
+          <div className={`${policy.canIssueSmartPenalty ? 'lg:col-span-7' : 'lg:col-span-12'} space-y-3`}>
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center gap-2">
+              <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
+              <span>Unpaid penalty notices support reminders (System) and escalation to Enforcement Wing for sealing/recovery.</span>
+            </div>
+            {penalties.map((p) => (
+              <div key={p.penaltyRefNo} className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-2 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-mono font-bold text-rose-700">{p.penaltyRefNo}</span>
+                    <StatusBadge label={p.paymentStatus} tone={p.paymentStatus === 'Paid' ? 'emerald' : 'rose'} />
+                    {p.reminderCount ? <StatusBadge label={`${p.reminderCount} Reminder(s)`} tone="amber" /> : null}
+                    {p.escalatedToEnforcement && <StatusBadge label="Escalated: Enforcement Wing" tone="purple" />}
+                  </div>
+                  <span className="text-base font-bold text-slate-900">{formatINR(p.approvedPenalty)}</span>
+                </div>
+                <div className="font-bold text-slate-900 text-sm">{p.establishmentName} ({p.ownerName} · {getWardName(p.wardId)})</div>
+                <div className="text-slate-600">{p.violationLabel} — {p.remarks}</div>
+                {p.enforcementAction && <div className="text-rose-700 font-semibold">{p.enforcementAction}</div>}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px]">
+                  <span className="text-slate-500">GPS: {p.gpsCoords} · e-Sign: <span className="font-mono text-emerald-700">{p.eSignedNoticeRef}</span></span>
+                  <div className="flex gap-1.5 flex-wrap">
+                    {p.paymentStatus === 'Unpaid' && policy.canPayDues && (
+                      <button onClick={() => payPenalty(p.penaltyRefNo)} className="px-3 py-1 rounded-lg bg-emerald-600 text-white font-semibold cursor-pointer">
+                        Pay Penalty (Business)
+                      </button>
+                    )}
+                    {p.paymentStatus === 'Unpaid' && policy.canIssueSmartPenalty && (
+                      <>
+                        <button onClick={() => remindOrEscalatePenalty(p.penaltyRefNo, 'remind')} className="px-2.5 py-1 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 font-semibold cursor-pointer">
+                          Send Reminder
+                        </button>
+                        {!p.escalatedToEnforcement && (
+                          <button onClick={() => remindOrEscalatePenalty(p.penaltyRefNo, 'escalate')} className="px-2.5 py-1 rounded-lg bg-purple-700 text-white font-semibold cursor-pointer">
+                            Escalate to Enforcement
+                          </button>
+                        )}
+                      </>
+                    )}
+                    {p.paymentStatus === 'Unpaid' && policy.canEnforceAttachmentOrSealing && !p.enforcementAction && (
+                      <button onClick={() => remindOrEscalatePenalty(p.penaltyRefNo, 'seal')} className="px-2.5 py-1 rounded-lg bg-rose-700 text-white font-semibold cursor-pointer">
+                        Execute Sealing (Enforcement)
+                      </button>
+                    )}
+                    {p.paymentStatus === 'Paid' && (
+                      <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold"><CheckCircle2 className="w-3.5 h-3.5" /> Paid</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {tab === 'hoardings' && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {policy.canApplyHoarding && (
+              <div className="bg-white rounded-xl border border-indigo-200 p-4 shadow-sm space-y-2.5 text-xs">
+                <h3 className="font-bold text-slate-900 text-sm">Advertisement Apply (Agency / Owner)</h3>
+                <div className="grid grid-cols-2 gap-2">
+                  <input value={hAgency} onChange={(e) => setHAgency(e.target.value)} placeholder="Agency Name" className="border border-slate-200 rounded-lg px-2.5 py-1.5" />
+                  <input value={hLoc} onChange={(e) => setHLoc(e.target.value)} placeholder="Location *" className="border border-slate-200 rounded-lg px-2.5 py-1.5" />
+                  <select value={hWard} onChange={(e) => setHWard(e.target.value)} className="border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white">
+                    {WARDS.map((w) => (
+                      <option key={w.id} value={w.id}>W{w.number} · {w.name}</option>
+                    ))}
+                  </select>
+                  <div className="flex gap-1.5">
+                    <select value={hType} onChange={(e) => setHType(e.target.value as HoardingLicence['type'])} className="flex-1 border border-slate-200 rounded-lg px-2 py-1.5 bg-white">
+                      <option value="Unipole">Unipole</option><option value="Digital LED">Digital LED</option><option value="Gantry">Gantry</option><option value="Rooftop">Rooftop</option>
+                    </select>
+                    <input type="number" value={hSize} onChange={(e) => setHSize(Number(e.target.value))} className="w-20 border border-slate-200 rounded-lg px-2 py-1.5" />
+                  </div>
+                </div>
+                <button
+                  onClick={() => {
+                    if (!hAgency.trim() || !hLoc.trim()) return;
+                    applyHoarding({ agencyName: hAgency, location: hLoc, wardId: hWard, sizeSqFt: hSize, type: hType });
+                    setHLoc('');
+                  }}
+                  className="px-4 py-1.5 rounded-lg bg-indigo-600 text-white font-semibold cursor-pointer"
+                >
+                  Apply Hoarding Licence
+                </button>
+              </div>
+            )}
+
+            {policy.canDetectUnauthorisedHoarding && (
+              <div className="bg-white rounded-xl border border-rose-200 p-4 shadow-sm space-y-2.5 text-xs">
+                <h3 className="font-bold text-rose-900 text-sm">Detect Unauthorised Hoarding (GIS Cell / RI)</h3>
+                <div className="flex gap-2">
+                  <input value={unauthLoc} onChange={(e) => setUnauthLoc(e.target.value)} placeholder="Unauthorised site location..." className="flex-1 border border-slate-200 rounded-lg px-2.5 py-1.5" />
+                  <button
+                    onClick={() => {
+                      if (!unauthLoc.trim()) return;
+                      detectUnauthorisedHoarding(unauthLoc, hWard, 250);
+                      setUnauthLoc('');
+                    }}
+                    className="px-3.5 py-1.5 rounded-lg bg-rose-600 text-white font-semibold cursor-pointer"
+                  >
+                    Flag Unauthorised
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {hoardings.map((h) => (
+              <div key={h.gmcHid} className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3 text-xs">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="font-mono font-bold text-indigo-700">{h.gmcHid}</div>
+                    <div className="font-bold text-slate-900 text-sm mt-0.5 flex items-center gap-1"><Tv className="w-3.5 h-3.5 text-indigo-500" /> {h.agencyName}</div>
+                  </div>
+                  <StatusBadge
+                    label={h.status}
+                    tone={h.status === 'Active' ? 'emerald' : ['Pending Site Check', 'Site Verified', 'Fee Paid', 'Expired'].includes(h.status) ? 'amber' : 'rose'}
+                  />
+                </div>
+                <div className="text-slate-600">{h.location} ({getWardName(h.wardId)})</div>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div>{h.type} · {h.sizeSqFt} sq ft</div>
+                    <div className="font-bold text-slate-900">Fee: {formatINR(h.annualFee)}/yr</div>
+                    {h.lastInspectedAt && <div className="text-[10px] text-emerald-700">Last Inspected: {h.lastInspectedAt}</div>}
+                  </div>
+                  <QrCodeSvg value={h.qrCode} size={64} />
+                </div>
+
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {h.status === 'Pending Site Check' && (policy.canVerifyHoardingSite || policy.canManageHoarding) && (
+                    <button onClick={() => advanceHoardingStage(h.gmcHid, 'Site Verified', 'RI verified hoarding site & GIS pin')} className="px-2.5 py-1 rounded bg-sky-600 text-white font-semibold cursor-pointer">
+                      Verify Site (RI)
+                    </button>
+                  )}
+                  {h.status === 'Site Verified' && (policy.canApplyHoarding || policy.canManageHoarding) && (
+                    <button
+                      onClick={() => {
+                        payTaxOrFee({ gmcPid: 'GMC-NRZ-W01-0001', amount: h.annualFee, gateway: 'UPI', head: 'Hoarding Licence', payerName: h.agencyName });
+                        advanceHoardingStage(h.gmcHid, 'Fee Paid', 'Agency paid hoarding fee');
+                      }}
+                      className="px-2.5 py-1 rounded bg-emerald-600 text-white font-semibold cursor-pointer"
+                    >
+                      Pay Fee ({formatINR(h.annualFee)})
+                    </button>
+                  )}
+                  {h.status === 'Fee Paid' && policy.canManageHoarding && (
+                    <button onClick={() => advanceHoardingStage(h.gmcHid, 'Active', 'Approved by Hoarding Cell; GMC-HID & QR issued')} className="px-2.5 py-1 rounded bg-indigo-600 text-white font-semibold cursor-pointer">
+                      Approve &amp; Issue QR (Hoarding Cell)
+                    </button>
+                  )}
+                  {h.status === 'Active' && (policy.canVerifyHoardingSite || policy.canManageHoarding) && (
+                    <button onClick={() => advanceHoardingStage(h.gmcHid, 'Active', 'Periodic field inspection logged')} className="px-2 py-1 rounded border border-slate-300 text-slate-700 font-semibold cursor-pointer">
+                      Inspect (RI)
+                    </button>
+                  )}
+                  {(h.status === 'Active' || h.status === 'Expired') && policy.canApplyHoarding && (
+                    <>
+                      <button onClick={() => advanceHoardingStage(h.gmcHid, 'Active', 'Renewed by agency')} className="px-2 py-1 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold cursor-pointer">
+                        Renew
+                      </button>
+                      <button onClick={() => advanceHoardingStage(h.gmcHid, 'Active', 'Transferred agency ownership', `${h.agencyName} (Transferred)`)} className="px-2 py-1 rounded bg-slate-100 text-slate-700 font-semibold cursor-pointer">
+                        Transfer
+                      </button>
+                      <button onClick={() => advanceHoardingStage(h.gmcHid, 'Cancelled', 'Cancelled by agency')} className="px-2 py-1 rounded bg-rose-50 text-rose-700 font-semibold cursor-pointer">
+                        Cancel
+                      </button>
+                    </>
+                  )}
+                  {h.status === 'Unauthorised Flagged' && policy.canManageHoarding && (
+                    <button onClick={() => advanceHoardingStage(h.gmcHid, 'Notice Issued', 'Hoarding Cell issued unauthorised notice')} className="w-full py-1.5 rounded bg-amber-600 text-white font-semibold cursor-pointer">
+                      Issue Notice (Hoarding Cell)
+                    </button>
+                  )}
+                  {h.status === 'Notice Issued' && policy.canApplyHoarding && (
+                    <button
+                      onClick={() => {
+                        payTaxOrFee({ gmcPid: 'GMC-NRZ-W01-0001', amount: 15000, gateway: 'UPI', head: 'Hoarding Licence', payerName: h.agencyName });
+                        advanceHoardingStage(h.gmcHid, 'Active', 'Owner paid penalty & regularised');
+                      }}
+                      className="w-full py-1.5 rounded bg-emerald-600 text-white font-semibold cursor-pointer"
+                    >
+                      Pay Penalty / Regularise
+                    </button>
+                  )}
+                  {(h.status === 'Unauthorised Flagged' || h.status === 'Notice Issued') && policy.canEnforceAttachmentOrSealing && (
+                    <button onClick={() => advanceHoardingStage(h.gmcHid, 'Removed', 'Removed by Enforcement Wing')} className="w-full py-1.5 rounded bg-rose-700 text-white font-semibold cursor-pointer">
+                      Remove Hoarding (Enforcement Wing)
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
