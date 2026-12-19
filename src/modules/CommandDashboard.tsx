@@ -52,6 +52,17 @@ export const CommandDashboard: React.FC = () => {
     const completeFieldEvidencePct = penalties.length
       ? Math.round((penalties.filter((p) => p.photoWatermarked).length / penalties.length) * 100)
       : 100;
+    const apartmentParents = properties.filter((p) => p.subProperties && p.subProperties.length > 0);
+    const flatUnits = apartmentParents.flatMap((p) => p.subProperties ?? []);
+    const flatRevenue = flatUnits.reduce((s, u) => s + u.annualTax, 0);
+    const closedMutations = mutations.filter((m) => m.currentStage === 'closed').length;
+    const mutationFeeRevenue = mutations.filter((m) => m.feePaid).reduce((s, m) => s + m.mutationFee, 0);
+    const confirmedGis = gisTasks.filter((t) => t.status === 'Confirmed & Assessment Revised');
+    const gisLeakageClosed = confirmedGis.reduce((s, t) => s + t.estimatedTaxDelta, 0);
+    const otherHeadTotals = (['SWM User Charge', 'Parking Fee', 'Municipal Asset Rent', 'Telecom RoW', 'Building Charge'] as const).map((h) => ({
+      head: h,
+      total: payments.filter((p) => p.revenueHead === h && p.status === 'Success').reduce((s, p) => s + p.amount, 0),
+    }));
 
     return {
       verifiedCount,
@@ -65,8 +76,16 @@ export const CommandDashboard: React.FC = () => {
       validTlCount,
       activeHoardings,
       completeFieldEvidencePct,
+      apartmentParentCount: apartmentParents.length,
+      flatUnitCount: flatUnits.length,
+      flatRevenue,
+      closedMutations,
+      mutationFeeRevenue,
+      confirmedGisCount: confirmedGis.length,
+      gisLeakageClosed,
+      otherHeadTotals,
     };
-  }, [properties, scopedProperties, bankScroll, grievances, mutations, holdingApps, securityAudits, tradeLicences, hoardings, penalties]);
+  }, [properties, scopedProperties, bankScroll, grievances, mutations, holdingApps, securityAudits, tradeLicences, hoardings, penalties, gisTasks, payments]);
 
   const pendingHumanReviews = [
     ...holdingApps
@@ -138,7 +157,7 @@ export const CommandDashboard: React.FC = () => {
             <Activity className="w-4 h-4 text-amber-600" />
           </div>
           <div className="mt-1.5 text-2xl font-bold text-slate-900">{metrics.grvSlaPct}%</div>
-          <div className="text-[11px] text-slate-500">Target ≥90% (7d demo)</div>
+          <div className="text-[11px] text-slate-500">Target ≥90% (7d SLA)</div>
         </div>
 
         <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
@@ -240,6 +259,38 @@ export const CommandDashboard: React.FC = () => {
               <StatusBadge label={`${metrics.overdueFiles} Overdue`} tone={metrics.overdueFiles > 0 ? 'rose' : 'emerald'} />
             </button>
           </div>
+        </div>
+      </div>
+
+      {/* All Revenue Streams & Survey Intelligence (§5.1) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-1.5">
+          <div className="text-[11px] font-bold uppercase text-indigo-700">Apartment &amp; Flat Survey</div>
+          <div className="text-lg font-bold text-slate-900">{metrics.flatUnitCount} Flats ({metrics.apartmentParentCount} blocks)</div>
+          <div className="text-slate-600">Annual Flat Tax Added: <strong>{formatINR(metrics.flatRevenue)}</strong></div>
+        </div>
+        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-1.5">
+          <div className="text-[11px] font-bold uppercase text-emerald-700">Mutation Summary (W4)</div>
+          <div className="text-sm font-bold text-slate-900">
+            Rcvd: {mutations.length} · Done: {metrics.closedMutations} · Open: {metrics.openMutations}
+          </div>
+          <div className="text-slate-600">Fee Revenue Realised: <strong>{formatINR(metrics.mutationFeeRevenue)}</strong></div>
+        </div>
+        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-1.5">
+          <div className="text-[11px] font-bold uppercase text-amber-700">GIS Survey &amp; Leakage (W12)</div>
+          <div className="text-sm font-bold text-slate-900">
+            Found: {gisTasks.length} · Revised: {metrics.confirmedGisCount}
+          </div>
+          <div className="text-slate-600">Tax Leakage Closed: <strong>{formatINR(metrics.gisLeakageClosed)}</strong></div>
+        </div>
+        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-1">
+          <div className="text-[11px] font-bold uppercase text-sky-700 mb-1">Other Revenue Heads</div>
+          {metrics.otherHeadTotals.map((oh) => (
+            <div key={oh.head} className="flex justify-between text-[11px]">
+              <span className="text-slate-600 truncate">{oh.head}</span>
+              <span className="font-semibold text-slate-900">{formatINR(oh.total)}</span>
+            </div>
+          ))}
         </div>
       </div>
 

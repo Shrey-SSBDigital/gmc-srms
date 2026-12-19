@@ -6,6 +6,7 @@ import { getRolePolicy } from '../engine/rbac';
 import { canRoleActOnStage, computeSlaStatus, getAvailableTransitions, getStageMeta } from '../engine/workflowEngine';
 import { MutationCase } from '../types/srms';
 import { DemoValueBadge, QrCodeSvg, SectionHeader, StatusBadge, formatINR, getWardName } from '../components/SharedUi';
+import { FormModal } from '../components/FormModal';
 
 export const MutationFileModule: React.FC = () => {
   const navigate = useNavigate();
@@ -33,18 +34,41 @@ export const MutationFileModule: React.FC = () => {
   const policy = getRolePolicy(persona?.roleId);
 
   const [form, setForm] = useState({
-    gmcPid: 'GMC-NRZ-W01-0001',
+    gmcPid: 'GMC-EVZ-W04-0016',
     transferType: 'sale' as MutationCase['transferType'],
-    newOwner: 'Aarav Mahanta & Ritu Mahanta',
-    newOwnerPhone: '+91 98640 11001',
+    newOwner: 'Vikram Talukdar',
+    newOwnerPhone: '+91 98640 11185',
     igrDeedRef: 'IGR-GHY-2026-99102',
     disputed: false,
   });
 
   const prefillProp = properties.find((p) => p.gmcPid === form.gmcPid);
 
+  const mutStats = useMemo(() => {
+    const approved = mutations.filter((m) => m.currentStage === 'closed').length;
+    const rejected = mutations.filter((m) => m.currentStage === 'rejected').length;
+    const pending = mutations.length - approved - rejected;
+    const overdue = mutations.filter(
+      (m) => m.currentStage !== 'closed' && m.currentStage !== 'rejected' && new Date(m.slaDeadline).getTime() < Date.now()
+    ).length;
+    return { received: mutations.length, approved, rejected, pending, overdue };
+  }, [mutations]);
+
+  const isSelfScope = persona?.scope === 'self';
+  const myMutations = useMemo(() => {
+    if (!isSelfScope) return mutations;
+    const myName = (persona?.name ?? '').toLowerCase();
+    return mutations.filter((m) => m.previousOwner.toLowerCase() === myName || m.newOwner.toLowerCase().includes(myName));
+  }, [mutations, isSelfScope, persona?.name]);
+
+  const myHoldingApps = useMemo(() => {
+    if (!isSelfScope) return holdingApps;
+    const myName = (persona?.name ?? '').toLowerCase();
+    return holdingApps.filter((h) => h.applicantName.toLowerCase().includes(myName));
+  }, [holdingApps, isSelfScope, persona?.name]);
+
   const visibleMutations = useMemo(() => {
-    return mutations.filter((m) => {
+    return myMutations.filter((m) => {
       const isClosed = m.currentStage === 'closed' || m.currentStage === 'rejected';
       const isOverdue = !isClosed && new Date(m.slaDeadline).getTime() < Date.now();
       if (mutFilter === 'OPEN') return !isClosed;
@@ -52,7 +76,7 @@ export const MutationFileModule: React.FC = () => {
       if (mutFilter === 'CLOSED') return isClosed;
       return true;
     });
-  }, [mutations, mutFilter]);
+  }, [myMutations, mutFilter]);
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
@@ -63,7 +87,7 @@ export const MutationFileModule: React.FC = () => {
   const unifiedFiles = useMemo(() => {
     const q = ftSearch.trim().toLowerCase();
     const list = [
-      ...mutations.map((m) => ({
+      ...myMutations.map((m) => ({
         ftn: m.fileTrackingNo,
         id: m.id,
         kind: 'W4 Mutation',
@@ -75,7 +99,7 @@ export const MutationFileModule: React.FC = () => {
         slaDeadline: m.slaDeadline,
         isEnd: m.currentStage === 'closed' || m.currentStage === 'rejected',
       })),
-      ...holdingApps.map((h) => ({
+      ...myHoldingApps.map((h) => ({
         ftn: h.fileTrackingNo,
         id: h.id,
         kind: 'W1 Holding',
@@ -151,6 +175,13 @@ export const MutationFileModule: React.FC = () => {
 
       {tab === 'mutations' && (
         <div className="space-y-4">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
+            <div className="bg-white rounded-xl border border-slate-200 p-3 shadow-sm"><div className="text-[10px] text-slate-500 uppercase font-semibold">Received</div><div className="text-base font-bold text-slate-900">{mutStats.received}</div></div>
+            <div className="bg-white rounded-xl border border-slate-200 p-3 shadow-sm"><div className="text-[10px] text-slate-500 uppercase font-semibold">Pending</div><div className="text-base font-bold text-indigo-700">{mutStats.pending}</div></div>
+            <div className="bg-white rounded-xl border border-slate-200 p-3 shadow-sm"><div className="text-[10px] text-slate-500 uppercase font-semibold">Approved / Disposed</div><div className="text-base font-bold text-emerald-700">{mutStats.approved}</div></div>
+            <div className="bg-white rounded-xl border border-slate-200 p-3 shadow-sm"><div className="text-[10px] text-slate-500 uppercase font-semibold">Rejected</div><div className="text-base font-bold text-slate-700">{mutStats.rejected}</div></div>
+            <div className="bg-white rounded-xl border border-slate-200 p-3 shadow-sm"><div className="text-[10px] text-slate-500 uppercase font-semibold">Overdue SLA</div><div className="text-base font-bold text-rose-700">{mutStats.overdue}</div></div>
+          </div>
           <div className="flex gap-2 text-xs">
             {(['OPEN', 'OVERDUE', 'CLOSED', 'ALL'] as const).map((f) => (
               <button
@@ -165,14 +196,14 @@ export const MutationFileModule: React.FC = () => {
             ))}
           </div>
 
-          {showNew && (
-            <form onSubmit={handleCreate} className="bg-white rounded-xl border border-indigo-200 p-5 shadow-sm space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="font-bold text-slate-900 text-sm">Apply Ownership Mutation (Auto-Prefill by GMC-PID)</h3>
-                <button type="button" onClick={() => setShowNew(false)} className="text-slate-400 hover:text-slate-700 cursor-pointer">
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
+          <FormModal
+            open={showNew}
+            onClose={() => setShowNew(false)}
+            title="Apply Ownership Mutation (Auto-Prefill by GMC-PID)"
+            subtitle="Mutation application pre-filled by GMC-PID; ₹500 fee paid on submission."
+            maxWidth="2xl"
+          >
+            <form onSubmit={handleCreate} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                 <div>
                   <label className="block font-medium text-slate-700 mb-1">Property GMC-PID</label>
@@ -213,13 +244,16 @@ export const MutationFileModule: React.FC = () => {
                   </label>
                 </div>
               </div>
-              <div className="flex justify-end">
-                <button type="submit" className="px-4 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 cursor-pointer">
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setShowNew(false)} className="px-3.5 py-2 rounded-lg border border-slate-300 text-slate-700 text-xs font-semibold cursor-pointer">
+                  Cancel
+                </button>
+                <button type="submit" className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 cursor-pointer">
                   Pay ₹500 Fee &amp; Submit Mutation
                 </button>
               </div>
             </form>
-          )}
+          </FormModal>
 
           {visibleMutations.slice(0, 12).map((m) => {
             const mutWf =
@@ -252,7 +286,7 @@ export const MutationFileModule: React.FC = () => {
                   </div>
                   <div className="flex items-center gap-2">
                     <div className="text-right text-xs">
-                      <div className="text-slate-500">Fee {formatINR(m.mutationFee)} (Demo)</div>
+                      <div className="text-slate-500">Fee {formatINR(m.mutationFee)}</div>
                       <div className="font-mono text-[11px] text-slate-600">{m.igrDeedRef}</div>
                     </div>
                     {m.certificateQr && (
@@ -519,15 +553,24 @@ export const MutationFileModule: React.FC = () => {
                 <div><span className="text-slate-500">New Owner:</span> <strong>{certModal.newOwner}</strong></div>
                 <div><span className="text-slate-500">Previous:</span> {certModal.previousOwner}</div>
                 <div><span className="text-slate-500">Effective Date:</span> {certModal.effectiveDate}</div>
-                <button
-                  onClick={() => {
-                    setCertModal(null);
-                    navigate(`/verify/${certModal.id}`);
-                  }}
-                  className="text-indigo-600 font-semibold hover:underline cursor-pointer"
-                >
-                  Open Public Verification →
-                </button>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <button
+                    onClick={() => {
+                      setCertModal(null);
+                      navigate(`/verify/${certModal.id}`);
+                    }}
+                    className="text-indigo-600 font-semibold hover:underline cursor-pointer"
+                  >
+                    Open Public Verification →
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="text-slate-700 font-semibold hover:underline cursor-pointer"
+                  >
+                    Print / Save PDF
+                  </button>
+                </div>
               </div>
             </div>
             <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center gap-2">

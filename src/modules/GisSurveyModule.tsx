@@ -5,6 +5,7 @@ import { WARDS } from '../data/seedData';
 import { getRolePolicy } from '../engine/rbac';
 import { GisChangeTask } from '../types/srms';
 import { SectionHeader, StatusBadge, formatINR, getWardName } from '../components/SharedUi';
+import { FormModal } from '../components/FormModal';
 
 export const GisSurveyModule: React.FC = () => {
   const { persona, gisTasks, properties, hoardings, createSurveyChangeTask, verifySurveySite, confirmGisChangeTask } = useSrms();
@@ -14,6 +15,7 @@ export const GisSurveyModule: React.FC = () => {
   const [source, setSource] = useState<GisChangeTask['detectionSource']>('Drone Ortho 2026');
   const [desc, setDesc] = useState('New rooftop commercial floor detected (+600 sq ft)');
   const [newSqFt, setNewSqFt] = useState(2400);
+  const [showSurveyModal, setShowSurveyModal] = useState(false);
 
   return (
     <div className="space-y-5">
@@ -62,25 +64,42 @@ export const GisSurveyModule: React.FC = () => {
           </div>
 
           {policy.canRaiseGisTask && (
-            <div className="bg-white rounded-xl border border-indigo-200 p-4 shadow-sm space-y-2.5 text-xs">
-              <h3 className="font-bold text-slate-900 text-sm flex items-center gap-1.5">
-                <Plus className="w-4 h-4 text-indigo-600" /> Survey Area &amp; Flag Change (GIS Cell)
-              </h3>
-              <input value={pid} onChange={(e) => setPid(e.target.value)} placeholder="GMC-PID" className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 font-mono" />
-              <select value={source} onChange={(e) => setSource(e.target.value as GisChangeTask['detectionSource'])} className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white">
-                <option value="Drone Ortho 2026">Drone Ortho 2026</option>
-                <option value="Satellite Change Layer">Satellite Change Layer</option>
-                <option value="Field Survey">Field Survey</option>
-              </select>
-              <input value={desc} onChange={(e) => setDesc(e.target.value)} className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5" />
-              <input type="number" value={newSqFt} onChange={(e) => setNewSqFt(Number(e.target.value))} className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5" />
+            <>
               <button
-                onClick={() => createSurveyChangeTask({ gmcPid: pid, detectionSource: source, detectedChange: desc, detectedSqFt: newSqFt, estimatedTaxDelta: 3456 })}
-                className="w-full py-2 rounded-lg bg-indigo-600 text-white font-semibold cursor-pointer"
+                type="button"
+                onClick={() => setShowSurveyModal(true)}
+                className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                Flag Change Task
+                <Plus className="w-4 h-4" /> + Survey Area &amp; Flag Change (GIS Cell)
               </button>
-            </div>
+              <FormModal
+                open={showSurveyModal}
+                onClose={() => setShowSurveyModal(false)}
+                title="Survey Area & Flag GIS Change Task"
+                subtitle="Routes to Revenue Inspector for site verification before Assessment Officer revises tax."
+                maxWidth="lg"
+              >
+                <div className="space-y-3 text-xs">
+                  <div><label className="block font-semibold text-slate-700 mb-1">GMC-PID</label><input value={pid} onChange={(e) => setPid(e.target.value)} className="w-full border border-slate-200 rounded-lg px-2.5 py-2 font-mono" /></div>
+                  <div><label className="block font-semibold text-slate-700 mb-1">Detection Source</label><select value={source} onChange={(e) => setSource(e.target.value as GisChangeTask['detectionSource'])} className="w-full border border-slate-200 rounded-lg px-2.5 py-2 bg-white"><option value="Drone Ortho 2026">Drone Ortho 2026</option><option value="Satellite Change Layer">Satellite Change Layer</option><option value="Field Survey">Field Survey</option></select></div>
+                  <div><label className="block font-semibold text-slate-700 mb-1">Detected Change</label><input value={desc} onChange={(e) => setDesc(e.target.value)} className="w-full border border-slate-200 rounded-lg px-2.5 py-2" /></div>
+                  <div><label className="block font-semibold text-slate-700 mb-1">Detected Built-up Area (sq ft)</label><input type="number" value={newSqFt} onChange={(e) => setNewSqFt(Number(e.target.value))} className="w-full border border-slate-200 rounded-lg px-2.5 py-2" /></div>
+                  <div className="flex justify-end gap-2 pt-1">
+                    <button type="button" onClick={() => setShowSurveyModal(false)} className="px-3.5 py-2 rounded-lg border border-slate-300 text-slate-700 font-semibold cursor-pointer">Cancel</button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        createSurveyChangeTask({ gmcPid: pid, detectionSource: source, detectedChange: desc, detectedSqFt: newSqFt, estimatedTaxDelta: 3456 });
+                        setShowSurveyModal(false);
+                      }}
+                      className="px-4 py-2 rounded-lg bg-indigo-600 text-white font-semibold cursor-pointer"
+                    >
+                      Flag Change Task
+                    </button>
+                  </div>
+                </div>
+              </FormModal>
+            </>
           )}
         </div>
 

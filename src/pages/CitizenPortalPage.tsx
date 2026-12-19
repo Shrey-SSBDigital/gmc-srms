@@ -1,14 +1,15 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Bell, Building2, CreditCard, FileText, FolderOpen, MessageSquare, Smartphone } from 'lucide-react';
 import { useSrms } from '../context/SrmsContext';
 import { DemoValueBadge, SectionHeader, StatusBadge, formatINR, getWardName } from '../components/SharedUi';
+import { FormModal } from '../components/FormModal';
 
 export const CitizenPortalPage: React.FC = () => {
   const navigate = useNavigate();
   const {
     persona,
-    properties,
+    scopedProperties,
     holdingApps,
     mutations,
     allDocuments,
@@ -19,9 +20,24 @@ export const CitizenPortalPage: React.FC = () => {
     t,
     payTaxOrFee,
     payStubDemand,
+    submitGrievance,
   } = useSrms();
 
-  const myProperty = properties[0];
+  const [showCorrection, setShowCorrection] = useState(false);
+  const [correctionDetails, setCorrectionDetails] = useState('Requesting verification of built-up area measurement on 1st floor.');
+  const myProperty = scopedProperties[0];
+  const myDocs = myProperty ? allDocuments.filter((d) => d.gmcPid === myProperty.gmcPid || d.uploadedBy === persona?.name) : [];
+  const myStubs = myProperty ? stubDemands.filter((s) => s.gmcPid === myProperty.gmcPid || s.applicantName === persona?.name) : [];
+  const myHoldingApps = persona?.scope === 'self' ? holdingApps.filter((h) => h.applicantName.toLowerCase().includes((persona?.name ?? '').toLowerCase())) : holdingApps;
+  const myMutations = persona?.scope === 'self' ? mutations.filter((m) => m.previousOwner === persona?.name || m.newOwner.toLowerCase().includes((persona?.name ?? '').toLowerCase())) : mutations;
+
+  if (!myProperty) {
+    return (
+      <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-600">
+        No property records linked to <strong>{persona?.name}</strong> yet.
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -100,7 +116,54 @@ export const CitizenPortalPage: React.FC = () => {
               <button onClick={() => navigate('/mutation')} className="px-3 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
                 {t.applyMutationBtn}
               </button>
+              <button
+                onClick={() => setShowCorrection((v) => !v)}
+                className="px-3 py-2 rounded-lg border border-indigo-200 bg-indigo-50 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 cursor-pointer"
+              >
+                Request Correction
+              </button>
             </div>
+
+            <FormModal
+              open={showCorrection}
+              onClose={() => setShowCorrection(false)}
+              title={`Property Correction Request (${myProperty.gmcPid})`}
+              subtitle="Submitted as a routed Property Tax grievance with SLA tracking."
+              maxWidth="lg"
+            >
+              <div className="space-y-3 text-xs">
+                <textarea
+                  rows={3}
+                  value={correctionDetails}
+                  onChange={(e) => setCorrectionDetails(e.target.value)}
+                  placeholder="Describe correction (area, owner spelling, usage, road category)..."
+                  className="w-full border border-slate-200 rounded-lg px-3 py-2 bg-white"
+                />
+                <div className="flex justify-end gap-2">
+                  <button type="button" onClick={() => setShowCorrection(false)} className="px-3.5 py-2 rounded-lg border border-slate-300 text-slate-600 font-semibold cursor-pointer">
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!correctionDetails.trim()) return;
+                      submitGrievance({
+                        channel: 'Portal',
+                        category: 'Property Tax',
+                        gmcPid: myProperty.gmcPid,
+                        wardId: myProperty.wardId,
+                        subject: `Property Correction: ${myProperty.gmcPid}`,
+                        description: correctionDetails.trim(),
+                      });
+                      setShowCorrection(false);
+                    }}
+                    className="px-4 py-2 rounded-lg bg-indigo-600 text-white font-semibold cursor-pointer"
+                  >
+                    Submit Correction Request
+                  </button>
+                </div>
+              </div>
+            </FormModal>
           </div>
 
           {/* Document Wallet & Other Municipal Charges (Stubs) */}
@@ -109,7 +172,7 @@ export const CitizenPortalPage: React.FC = () => {
               <FolderOpen className="w-4 h-4 text-indigo-600" /> {t.docWalletTitle}
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {allDocuments.slice(0, 4).map((d) => (
+              {myDocs.slice(0, 4).map((d) => (
                 <button
                   key={d.id}
                   onClick={() => navigate(`/verify/${d.qrVerifyCode}`)}
@@ -131,7 +194,7 @@ export const CitizenPortalPage: React.FC = () => {
               <StatusBadge label="Stubs" tone="amber" />
             </div>
             <div className="space-y-2">
-              {stubDemands.slice(0, 4).map((s) => (
+              {myStubs.slice(0, 4).map((s) => (
                 <div key={s.id} className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
                   <div>
                     <div className="font-semibold text-slate-800">{s.head} — {s.description}</div>
@@ -172,17 +235,27 @@ export const CitizenPortalPage: React.FC = () => {
                 <button onClick={() => navigate('/properties')} className="p-3 rounded-xl bg-white border border-slate-200 text-left hover:border-indigo-400 cursor-pointer">
                   <Building2 className="w-4 h-4 text-indigo-600 mb-1" />
                   <div className="font-bold text-slate-800">Holding Apps</div>
-                  <div className="text-[10px] text-slate-500">{holdingApps.length} tracked</div>
+                  <div className="text-[10px] text-slate-500">{myHoldingApps.length} tracked</div>
                 </button>
                 <button onClick={() => navigate('/mutation')} className="p-3 rounded-xl bg-white border border-slate-200 text-left hover:border-indigo-400 cursor-pointer">
                   <FileText className="w-4 h-4 text-amber-600 mb-1" />
                   <div className="font-bold text-slate-800">Mutation</div>
-                  <div className="text-[10px] text-slate-500">{mutations.length} records</div>
+                  <div className="text-[10px] text-slate-500">{myMutations.length} records</div>
                 </button>
                 <button onClick={() => navigate('/grievance-whatsapp')} className="p-3 rounded-xl bg-white border border-slate-200 text-left hover:border-indigo-400 cursor-pointer">
                   <MessageSquare className="w-4 h-4 text-emerald-600 mb-1" />
                   <div className="font-bold text-slate-800">WhatsApp / Help</div>
                   <div className="text-[10px] text-slate-500">24×7 Seva Bot</div>
+                </button>
+                <button onClick={() => navigate('/verify/GMC-RCPT-2026-481201')} className="p-3 rounded-xl bg-white border border-slate-200 text-left hover:border-indigo-400 cursor-pointer">
+                  <FolderOpen className="w-4 h-4 text-sky-600 mb-1" />
+                  <div className="font-bold text-slate-800">Verify QR / Docs</div>
+                  <div className="text-[10px] text-slate-500">Digital Wallet</div>
+                </button>
+                <button onClick={() => navigate('/payments')} className="p-3 rounded-xl bg-white border border-slate-200 text-left hover:border-indigo-400 cursor-pointer">
+                  <Building2 className="w-4 h-4 text-purple-600 mb-1" />
+                  <div className="font-bold text-slate-800">SWM / Parking</div>
+                  <div className="text-[10px] text-slate-500">{stubDemands.length} services (Stub)</div>
                 </button>
               </div>
 

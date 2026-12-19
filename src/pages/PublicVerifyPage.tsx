@@ -11,12 +11,20 @@ export const PublicVerifyPage: React.FC = () => {
   const [inputCode, setInputCode] = useState(code ?? 'GMC-RCPT-2026-481201');
 
   const q = inputCode.trim();
+  const qLower = q.toLowerCase();
   const matchedReceipt = payments.find((p) => p.receiptNo === q || p.qrCode === q);
   const matchedProp = properties.find((p) => p.gmcPid === q || p.holdingNo === q);
   const matchedMut = mutations.find((m) => m.id === q || m.certificateQr === q);
   const matchedTl = tradeLicences.find((t) => t.tlNo === q || t.qrCode === q);
   const matchedHoarding = hoardings.find((h) => h.gmcHid === q || h.qrCode === q);
-  const matchedDoc = allDocuments.find((d) => d.qrVerifyCode === q || d.id === q);
+  const matchedDoc = allDocuments.find(
+    (d) =>
+      d.qrVerifyCode === q ||
+      d.id === q ||
+      d.linkedEntityId === q ||
+      d.gmcPid === q ||
+      d.tags.some((tag) => tag.toLowerCase() === qLower)
+  );
 
   const found = Boolean(matchedReceipt || matchedProp || matchedMut || matchedTl || matchedHoarding || matchedDoc);
 

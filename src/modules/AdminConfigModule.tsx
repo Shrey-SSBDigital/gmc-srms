@@ -4,6 +4,7 @@ import { useSrms } from '../context/SrmsContext';
 import { getRolePolicy } from '../engine/rbac';
 import { MasterDataVersion, RoleId, SecurityAuditFinding, WorkflowDefinition } from '../types/srms';
 import { DemoValueBadge, SectionHeader, StatusBadge } from '../components/SharedUi';
+import { FormModal } from '../components/FormModal';
 
 export const AdminConfigModule: React.FC = () => {
   const {
@@ -25,8 +26,10 @@ export const AdminConfigModule: React.FC = () => {
   const canSeeMasters = policy.canProposeMasterData || policy.canApproveMasterData;
   const defaultAdminTab = policy.canEditWorkflows ? 'workflow_builder' : canSeeMasters ? 'master_data' : 'audit';
   const [tab, setTab] = useState<'workflow_builder' | 'master_data' | 'audit' | 'api_platform' | 'security_audit'>(defaultAdminTab);
-  const [secTitle, setSecTitle] = useState('');
+  const [secTitle, setSecTitle] = useState('Add CSP header check for API gateway endpoints');
   const [secSev, setSecSev] = useState<SecurityAuditFinding['severity']>('Medium');
+  const [showMdModal, setShowMdModal] = useState(false);
+  const [showSecModal, setShowSecModal] = useState(false);
 
   useEffect(() => {
     setTab(defaultAdminTab);
@@ -41,9 +44,10 @@ export const AdminConfigModule: React.FC = () => {
   const [newStageSla, setNewStageSla] = useState(48);
   const [auditFilter, setAuditFilter] = useState('');
 
-  const [mdTitle, setMdTitle] = useState('ARV Road Rate Update (Draft)');
+  const [mdTitle, setMdTitle] = useState('ARV Road Category A Rate Update (Draft)');
+  const [mdRoadARate, setMdRoadARate] = useState(4.5);
   const [mdEff, setMdEff] = useState('2027-04-01');
-  const [mdLog, setMdLog] = useState('Demo update proposed by Data Steward.');
+  const [mdLog, setMdLog] = useState('Updated Road Category A monthly rate per FY 2027 review.');
 
   const handleSelectWf = (id: string) => {
     setSelectedWfId(id);
@@ -221,27 +225,42 @@ export const AdminConfigModule: React.FC = () => {
       )}
 
       {tab === 'master_data' && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="space-y-4">
           {policy.canProposeMasterData && (
-            <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3 text-xs h-fit">
-              <h3 className="font-bold text-slate-900 text-sm flex items-center gap-1.5"><Database className="w-4 h-4 text-indigo-600" /> Propose Change (Data Steward)</h3>
-              <input value={mdTitle} onChange={(e) => setMdTitle(e.target.value)} className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5" />
-              <input type="date" value={mdEff} onChange={(e) => setMdEff(e.target.value)} className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5" />
-              <textarea rows={3} value={mdLog} onChange={(e) => setMdLog(e.target.value)} className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5" />
-              <button
-                onClick={() =>
-                  proposeMasterDataVersion('ARV_RATES', mdTitle, mdLog, mdEff, [
-                    { key: 'ROAD_RATES', label: 'Monthly Rate (A/B/C)', value: '₹4.2 / ₹3.2 / ₹2.1', isDemoValue: true },
-                  ])
-                }
-                className="w-full py-2 rounded-lg bg-indigo-600 text-white font-semibold cursor-pointer"
-              >
-                Propose Change (Data Steward)
+            <div className="flex justify-end">
+              <button type="button" onClick={() => setShowMdModal(true)} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
+                <Plus className="w-4 h-4" /> Propose Rate / Rule Change
               </button>
+              <FormModal open={showMdModal} onClose={() => setShowMdModal(false)} title="Propose Master Rate / Rule Change (Data Steward)" subtitle="Saved as DRAFT; requires Dept Head approval before publishing." maxWidth="lg">
+                <div className="space-y-3 text-xs">
+                  <div><label className="block font-semibold text-slate-700 mb-1">Proposal Title</label><input value={mdTitle} onChange={(e) => setMdTitle(e.target.value)} className="w-full border border-slate-200 rounded-lg px-2.5 py-2" /></div>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div><label className="block font-semibold text-slate-700 mb-1">Road Cat A Rate (₹/sq ft)</label><input type="number" step="0.5" min="1" value={mdRoadARate} onChange={(e) => setMdRoadARate(Number(e.target.value))} className="w-full border border-slate-200 rounded-lg px-2.5 py-2 font-mono" /></div>
+                    <div><label className="block font-semibold text-slate-700 mb-1">Effective From</label><input type="date" value={mdEff} onChange={(e) => setMdEff(e.target.value)} className="w-full border border-slate-200 rounded-lg px-2.5 py-2" /></div>
+                  </div>
+                  <div><label className="block font-semibold text-slate-700 mb-1">Changelog / Rationale</label><textarea rows={3} value={mdLog} onChange={(e) => setMdLog(e.target.value)} className="w-full border border-slate-200 rounded-lg px-2.5 py-2" /></div>
+                  <div className="flex justify-end gap-2 pt-1">
+                    <button type="button" onClick={() => setShowMdModal(false)} className="px-3.5 py-2 rounded-lg border border-slate-300 text-slate-700 font-semibold cursor-pointer">Cancel</button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        proposeMasterDataVersion('ARV_RATES', mdTitle, mdLog, mdEff, [
+                          { key: 'ROAD_A_RATE', label: 'Road Category A Rate (₹/sq ft)', value: `₹${mdRoadARate}`, isDemoValue: true },
+                          { key: 'ROAD_BC_RATES', label: 'Road Cat B / C Monthly Rate', value: '₹3 / ₹2', isDemoValue: true },
+                        ]);
+                        setShowMdModal(false);
+                      }}
+                      className="px-4 py-2 rounded-lg bg-indigo-600 text-white font-semibold cursor-pointer"
+                    >
+                      Propose Rate Change
+                    </button>
+                  </div>
+                </div>
+              </FormModal>
             </div>
           )}
 
-          <div className={`${policy.canProposeMasterData ? 'lg:col-span-2' : 'lg:col-span-3'} space-y-3`}>
+          <div className="space-y-3">
             {masterData.map((m: MasterDataVersion) => (
               <div key={m.id} className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-2 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -359,21 +378,30 @@ export const AdminConfigModule: React.FC = () => {
 
       {tab === 'security_audit' && (
         <div className="space-y-4">
-          <div className="bg-white rounded-xl border border-indigo-200 p-4 shadow-sm flex flex-wrap gap-2 text-xs">
-            <input value={secTitle} onChange={(e) => setSecTitle(e.target.value)} placeholder="Log new VAPT finding (Security Auditor)..." className="flex-1 min-w-[220px] border border-slate-200 rounded-lg px-2.5 py-1.5" />
-            <select value={secSev} onChange={(e) => setSecSev(e.target.value as SecurityAuditFinding['severity'])} className="border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white">
-              <option value="Critical">Critical</option><option value="High">High</option><option value="Medium">Medium</option><option value="Low">Low</option>
-            </select>
-            <button
-              onClick={() => {
-                if (!secTitle.trim()) return;
-                createSecurityAuditFinding({ title: secTitle.trim(), severity: secSev, module: 'Core Platform' });
-                setSecTitle('');
-              }}
-              className="px-3.5 py-1.5 rounded-lg bg-indigo-600 text-white font-semibold cursor-pointer"
-            >
-              Audit &amp; Log Finding
+          <div className="flex justify-end">
+            <button type="button" onClick={() => setShowSecModal(true)} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
+              <Plus className="w-4 h-4" /> Log VAPT Finding
             </button>
+            <FormModal open={showSecModal} onClose={() => setShowSecModal(false)} title="Audit & Log VAPT Security Finding" subtitle="Starts Open; Admin assigns to IT Cell; Auditor retests & closes." maxWidth="md">
+              <div className="space-y-3 text-xs">
+                <div><label className="block font-semibold text-slate-700 mb-1">Finding Description</label><input value={secTitle} onChange={(e) => setSecTitle(e.target.value)} className="w-full border border-slate-200 rounded-lg px-2.5 py-2" /></div>
+                <div><label className="block font-semibold text-slate-700 mb-1">Severity</label><select value={secSev} onChange={(e) => setSecSev(e.target.value as SecurityAuditFinding['severity'])} className="w-full border border-slate-200 rounded-lg px-2.5 py-2 bg-white"><option value="Critical">Critical</option><option value="High">High</option><option value="Medium">Medium</option><option value="Low">Low</option></select></div>
+                <div className="flex justify-end gap-2 pt-1">
+                  <button type="button" onClick={() => setShowSecModal(false)} className="px-3.5 py-2 rounded-lg border border-slate-300 text-slate-700 font-semibold cursor-pointer">Cancel</button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!secTitle.trim()) return;
+                      createSecurityAuditFinding({ title: secTitle.trim(), severity: secSev, module: 'Core Platform' });
+                      setShowSecModal(false);
+                    }}
+                    className="px-4 py-2 rounded-lg bg-indigo-600 text-white font-semibold cursor-pointer"
+                  >
+                    Audit &amp; Log Finding
+                  </button>
+                </div>
+              </div>
+            </FormModal>
           </div>
           {securityAudits.map((s) => (
             <div key={s.id} className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3 text-xs">

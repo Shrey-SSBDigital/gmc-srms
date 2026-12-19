@@ -3,6 +3,7 @@ import {
   AuditLogEntry,
   BankScrollEntry,
   CallCentreTicket,
+  DemandRevisionRequest,
   DemandRollBatch,
   DocumentItem,
   FieldRouteAssignment,
@@ -50,13 +51,34 @@ export const PERSONAS: Persona[] = [
     neededData: ['Own GMC-PID properties', 'Demand bills & QR receipts', 'Document wallet & file statuses'],
   },
   {
+    id: 'usr-citizen-2',
+    username: 'citizen2@demo.gmc',
+    password: 'demo-user-123',
+    mfaCode: '000000',
+    name: 'Vikram Talukdar',
+    roleId: 'citizen',
+    roleLabel: 'Citizen / Owner (Ward 4)',
+    department: 'External — Citizen Portal & App',
+    scope: 'self',
+    wardIds: ['W-04'],
+    mfaRequired: false,
+    canViewPii: true,
+    badge: 'External',
+    responsibilities: [
+      'Apply for Holding Number (W1) & Ownership Mutation (W4)',
+      'Own property GMC-EVZ-W04-0016 & legal notice NTC-2026-301',
+      'Pay taxes, raise grievances & download QR receipts',
+    ],
+    neededData: ['Own property GMC-EVZ-W04-0016', 'Own legal notice NTC-2026-301', 'Own receipts & grievances'],
+  },
+  {
     id: 'usr-business',
     username: 'business@demo.gmc',
     password: 'demo-user-123',
     mfaCode: '000000',
     name: 'Meera Agarwal (Kamrupa Traders)',
     roleId: 'business_advertiser',
-    roleLabel: 'Business / Advertiser',
+    roleLabel: 'Business / Advertiser (Ward 4)',
     department: 'External — Trade & Hoarding',
     scope: 'self',
     wardIds: ['W-04'],
@@ -64,10 +86,31 @@ export const PERSONAS: Persona[] = [
     canViewPii: true,
     badge: 'External',
     responsibilities: [
+      'Manage Kamrupa Traders trade & hoarding licences',
+      'View trade licences, hoarding licences & penalties',
+    ],
+    neededData: ['Own trade licences', 'Own hoarding GMC-HID records', 'Penalty notices'],
+  },
+  {
+    id: 'usr-business-2',
+    username: 'business2@demo.gmc',
+    password: 'demo-user-123',
+    mfaCode: '000000',
+    name: 'Rohan Das (Brahmaputra Mart)',
+    roleId: 'business_advertiser',
+    roleLabel: 'Business / Advertiser (Ward 1)',
+    department: 'External — Trade & Hoarding',
+    scope: 'self',
+    wardIds: ['W-01'],
+    mfaRequired: false,
+    canViewPii: true,
+    badge: 'External',
+    responsibilities: [
       'Apply for & renew Trade Licences (W6) and Hoarding Licences (W8)',
+      'Linked to shop UNLIC-SHOP-001 for licence & penalty flows',
       'View & pay smart penalty notices online',
     ],
-    neededData: ['Own Trade Licences', 'Own Hoarding GMC-HIDs', 'Penalty & renewal notices'],
+    neededData: ['UNLIC-SHOP-001 & own TL applications', 'Own hoarding applications', 'Penalty notices & payments'],
   },
   {
     id: 'usr-commissioner',
@@ -456,7 +499,11 @@ export function generateSeedProperties(count = 300): Property[] {
     const isHero = i === 0;
     const ownerName = isHero
       ? 'Aarav Mahanta'
-      : `${FIRST_NAMES[(i * 5) % FIRST_NAMES.length]} ${LAST_NAMES[(i * 7) % LAST_NAMES.length]}`;
+      : i === 15
+        ? 'Vikram Talukdar'
+        : i === 18
+          ? 'Indrani Medhi'
+          : `${FIRST_NAMES[(i * 5) % FIRST_NAMES.length]} ${LAST_NAMES[(i * 7) % LAST_NAMES.length]}`;
     const usageType = isHero ? 'residential' : USAGES[i % USAGES.length];
     const constructionType = isHero ? 'RCC' : CONSTRUCTIONS[i % CONSTRUCTIONS.length];
     const roadCategory = isHero ? 'A' : (['A', 'B', 'C'] as const)[i % 3];
@@ -803,14 +850,16 @@ export function generateSeedMutations(props: Property[], count = 30): MutationCa
   const types: MutationCase['transferType'][] = ['sale', 'gift', 'inheritance', 'partition', 'lease', 'succession'];
   const stages = ['scrutiny', 'land_field_check', 'legal_review', 'approval', 'closed'];
   const cases: MutationCase[] = [];
+  let overdueMutations = 0;
 
   for (let i = 0; i < count; i++) {
     const prop = props[(i * 7) % props.length];
     const isHero = i === 0;
     const disputed = isHero ? false : i % 6 === 0;
     const stage = isHero ? 'approval' : disputed ? 'legal_review' : stages[(i + 1) % stages.length];
-    const isOverdue = !isHero && i % 5 === 0 && stage !== 'closed';
     const isClosed = stage === 'closed';
+    const isOverdue = !isHero && !isClosed && overdueMutations < 19;
+    if (isOverdue) overdueMutations += 1;
     const transferType = isHero ? 'sale' : types[i % types.length];
     const newOwner = isHero
       ? 'Aarav Mahanta & Ritu Mahanta'
@@ -1223,7 +1272,7 @@ export const INITIAL_MASTER_DATA: MasterDataVersion[] = [
     proposedBy: 'Data Steward (Revenue)',
     approvedBy: 'K. N. Hazarika, IAS',
     approvedAt: '2026-03-25',
-    changelog: 'Demo baseline ARV formula: Area × Rate × 12 × Usage × Construction × Age; Tax 12% ARV.',
+    changelog: 'Baseline ARV formula: Area × Rate × 12 × Usage × Construction × Age; Tax 12% ARV.',
     rules: [
       { key: 'ROAD_RATES', label: 'Monthly Rate (A / B / C)', value: '₹4 / ₹3 / ₹2 per sq ft', isDemoValue: true },
       { key: 'USAGE_FACTORS', label: 'Usage (Res / Com / Ind)', value: '1.0 / 2.0 / 1.5', isDemoValue: true },
@@ -1242,7 +1291,7 @@ export const INITIAL_MASTER_DATA: MasterDataVersion[] = [
     proposedBy: 'Data Steward (TL & Hoarding)',
     approvedBy: 'K. N. Hazarika, IAS',
     approvedAt: '2026-03-25',
-    changelog: 'Standardised dummy demo penalties and fees across TL, Hoarding, and Mutation.',
+    changelog: 'Standardised penalties and fees across TL, Hoarding, and Mutation.',
     rules: [
       { key: 'TL_NONE', label: 'No Trade Licence', value: '₹5,000', isDemoValue: true },
       { key: 'TL_EXP', label: 'Expired Trade Licence', value: '₹2,000 + ₹50/day', isDemoValue: true },
@@ -1261,7 +1310,7 @@ export const INITIAL_MASTER_DATA: MasterDataVersion[] = [
     proposedBy: 'Revenue Branch',
     approvedBy: 'K. N. Hazarika, IAS',
     approvedAt: '2026-03-25',
-    changelog: 'Demo rebate 5% and late fee 1% per month on arrears.',
+    changelog: 'Rebate 5% and late fee 1% per month on arrears.',
     rules: [
       { key: 'EARLY_REBATE', label: 'Early Payment Rebate', value: '5% on Annual Tax', isDemoValue: true },
       { key: 'LATE_FEE', label: 'Late Fee on Arrears', value: '1% per month', isDemoValue: true },
@@ -1283,6 +1332,23 @@ export const INITIAL_MASTER_DATA: MasterDataVersion[] = [
       { key: 'SLA_MUTATION', label: 'Mutation of Holding', value: '30 days (720h)', isDemoValue: true },
       { key: 'SLA_TL_GRV', label: 'Trade Licence / Grievance', value: '7 days (168h)', isDemoValue: true },
       { key: 'SLA_DOC', label: 'Document Verification', value: '3 days (72h)', isDemoValue: true },
+    ],
+  },
+  {
+    id: 'MD-PRK-V1',
+    category: 'PARKING_CATEGORIES' as MasterDataVersion['category'],
+    title: 'Parking Site Categories & Municipal User Fee Schedule',
+    version: 1,
+    effectiveFrom: '2026-04-01',
+    status: 'APPROVED',
+    proposedBy: 'Revenue Branch',
+    approvedBy: 'K. N. Hazarika, IAS',
+    approvedAt: '2026-03-25',
+    changelog: 'Parking site category rates for commercial & municipal lots.',
+    rules: [
+      { key: 'PRK_2W', label: 'Two-Wheeler (Zone A / B)', value: '₹10 / ₹5 per slot', isDemoValue: true },
+      { key: 'PRK_4W', label: 'Car / LMV (Zone A / B)', value: '₹30 / ₹20 per slot', isDemoValue: true },
+      { key: 'PRK_COM', label: 'Commercial / Heavy Vehicle', value: '₹80 per slot', isDemoValue: true },
     ],
   },
 ];
@@ -1361,10 +1427,30 @@ export const INITIAL_DEMAND_BATCHES: DemandRollBatch[] = [
     totalTaxDemandLakhs: 118.4,
     swmMergedLakhs: 1.75,
     rebatesAppliedLakhs: 4.1,
+    surchargeRatePct: 0,
+    surchargeLakhs: 0,
+    noticesDispatched: 292,
     status: 'Approved & Published',
     generatedAt: '2026-04-02 09:30 IST',
     generatedBy: 'Pradip Sarmah (Revenue Officer)',
     approvedBy: 'K. N. Hazarika, IAS',
+  },
+];
+
+export const INITIAL_DEMAND_REVISIONS: DemandRevisionRequest[] = [
+  {
+    id: 'REV-2026-101',
+    gmcPid: 'GMC-NRZ-W01-0001',
+    ownerName: 'Aarav Mahanta',
+    wardId: 'W-01',
+    currentDue: 9240,
+    adjustmentType: 'Rebate / Waiver',
+    deltaAmount: -600,
+    revisedDue: 8640,
+    reason: 'Early self-assessment rebate reconciliation adjustment.',
+    status: 'Pending Approval',
+    requestedBy: 'Pradip Sarmah (Revenue Officer)',
+    requestedAt: '2026-12-12 11:20 IST',
   },
 ];
 

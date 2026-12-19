@@ -22,6 +22,7 @@ import { getRolePolicy } from '../engine/rbac';
 import { canRoleActOnStage, computeSlaStatus, getAvailableTransitions, getStageMeta } from '../engine/workflowEngine';
 import { Property } from '../types/srms';
 import { DemoValueBadge, QrCodeSvg, SectionHeader, StatusBadge, formatINR, getWardName, getZoneName } from '../components/SharedUi';
+import { FormModal } from '../components/FormModal';
 
 export const PropertyHoldingModule: React.FC = () => {
   const navigate = useNavigate();
@@ -37,6 +38,8 @@ export const PropertyHoldingModule: React.FC = () => {
     verifyDocumentItem,
     reuploadDocumentItem,
     mergeDuplicateProperty,
+    addSubPropertyUnit,
+    payTaxOrFee,
   } = useSrms();
 
   const [tab, setTab] = useState<'registry' | 'holding_apps'>('registry');
@@ -44,23 +47,38 @@ export const PropertyHoldingModule: React.FC = () => {
   const [zoneFilter, setZoneFilter] = useState('ALL');
   const [wardFilter, setWardFilter] = useState('ALL');
   const [onlyDuplicates, setOnlyDuplicates] = useState(false);
-  const [selectedProp, setSelectedProp] = useState<Property | null>(scopedProperties[0] ?? null);
+  const [selectedPropState, setSelectedProp] = useState<Property | null>(scopedProperties[0] ?? null);
+  const selectedProp = selectedPropState
+    ? scopedProperties.find((p) => p.gmcPid === selectedPropState.gmcPid) ?? selectedPropState
+    : null;
   const [showQrModal, setShowQrModal] = useState<Property | null>(null);
   const [showNewForm, setShowNewForm] = useState(false);
+  const [showAddFlat, setShowAddFlat] = useState(false);
+  const [flatForm, setFlatForm] = useState({ unitLabel: 'Flat 3B', floor: '3rd Floor', usage: 'residential' as Property['usageType'], areaSqFt: 950, ownerName: 'Priya Das' });
   const [remarksMap, setRemarksMap] = useState<Record<string, string>>({});
 
+  const isSelfScope = persona?.scope === 'self';
+  const visibleHoldingApps = useMemo(() => {
+    if (!isSelfScope) return holdingApps;
+    const myName = (persona?.name ?? '').toLowerCase();
+    return holdingApps.filter((a) => a.applicantName.toLowerCase().includes(myName));
+  }, [holdingApps, isSelfScope, persona?.name]);
+
   const [form, setForm] = useState({
-    applicantName: persona?.roleId === 'citizen' ? persona.name : 'Aarav Mahanta',
-    applicantPhone: '+91 98640 11001',
-    wardId: 'W-01',
+    applicantName: 'Vikram Talukdar',
+    applicantPhone: '+91 98640 11185',
+    wardId: 'W-04',
     roadCategory: 'A' as Property['roadCategory'],
-    address: 'Plot 29, Uzanbazar Heights Sector 1, Guwahati',
+    address: 'Plot 25, Narakasur Road A, Guwahati',
     usageType: 'residential' as Property['usageType'],
     constructionType: 'RCC' as Property['constructionType'],
     builtUpAreaSqFt: 1600,
     floors: 2,
     buildingAgeYears: 4,
+    existingGmcPid: 'GMC-EVZ-W04-0016',
+    occupancy: 'Self-occupied' as 'Self-occupied' | 'Rented' | 'Mixed',
   });
+  const [uploadedDocNames, setUploadedDocNames] = useState<string[]>([]);
 
   const arvMaster = masterData.find((m) => m.category === 'ARV_RATES' && m.status === 'APPROVED');
   const liveEstimate = useMemo(() => calculateArvAndTax(form, arvMaster), [form, arvMaster]);
@@ -74,19 +92,23 @@ export const PropertyHoldingModule: React.FC = () => {
       if (wardFilter !== 'ALL' && p.wardId !== wardFilter) return false;
       if (onlyDuplicates && !p.duplicateFlag) return false;
       if (!q) return true;
+      const qrToken = q.includes('|') ? q.split('|')[1] ?? q : q;
       return (
-        p.gmcPid.toLowerCase().includes(q) ||
-        (p.holdingNo ?? '').toLowerCase().includes(q) ||
+        p.gmcPid.toLowerCase().includes(qrToken) ||
+        (p.holdingNo ?? '').toLowerCase().includes(qrToken) ||
+        (p.legacyHoldingNo ?? '').toLowerCase().includes(qrToken) ||
         p.ownerName.toLowerCase().includes(q) ||
         p.ownerPhone.toLowerCase().includes(q) ||
-        p.locality.toLowerCase().includes(q)
+        p.locality.toLowerCase().includes(q) ||
+        (p.subProperties ?? []).some((sp) => sp.gmcPid.toLowerCase().includes(qrToken) || sp.ownerName.toLowerCase().includes(q))
       );
     });
   }, [scopedProperties, search, zoneFilter, wardFilter, onlyDuplicates]);
 
   const handleSubmitHolding = (e: React.FormEvent) => {
     e.preventDefault();
-    submitHoldingApplication(form);
+    submitHoldingApplication({ ...form, uploadedDocNames });
+    setUploadedDocNames([]);
     setShowNewForm(false);
     setTab('holding_apps');
   };
@@ -130,7 +152,7 @@ export const PropertyHoldingModule: React.FC = () => {
             tab === 'holding_apps' ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 border border-slate-200'
           }`}
         >
-          W1 Holding Applications ({holdingApps.length})
+          W1 Holding Applications ({visibleHoldingApps.length})
         </button>
       </div>
 
@@ -142,7 +164,7 @@ export const PropertyHoldingModule: React.FC = () => {
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search GMC-PID, Holding No, Owner, Mobile, Locality..."
+                placeholder="Search GMC-PID, Holding No, Owner, Mobile, Locality or paste QR string..."
                 className="w-full pl-9 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg"
               />
             </div>
@@ -289,7 +311,7 @@ export const PropertyHoldingModule: React.FC = () => {
                     <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
                       <div className="text-[10px] text-slate-500 uppercase">ARV / Tax (12%)</div>
                       <div className="font-semibold">{formatINR(selectedProp.annualArv)} / {formatINR(selectedProp.annualTax)}</div>
-                      <div className="text-[10px] text-slate-500">+ ₹600 SWM (Demo)</div>
+                      <div className="text-[10px] text-slate-500">+ ₹600 SWM</div>
                     </div>
                     <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
                       <div className="text-[10px] text-slate-500 uppercase">GIS Coords</div>
@@ -315,22 +337,79 @@ export const PropertyHoldingModule: React.FC = () => {
                     ))}
                   </div>
 
-                  {selectedProp.subProperties && (
-                    <div className="space-y-1.5">
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
                       <div className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                        <Building className="w-3.5 h-3.5 text-indigo-600" /> Parent &amp; Flat Sub-Units
+                        <Building className="w-3.5 h-3.5 text-indigo-600" /> Parent &amp; Flat Sub-Units ({selectedProp.subProperties?.length ?? 0})
                       </div>
-                      {selectedProp.subProperties.map((sp) => (
-                        <div key={sp.id} className="p-2 rounded border border-slate-200 bg-slate-50 text-[11px] flex justify-between">
-                          <div>
-                            <div className="font-semibold text-slate-800">{sp.unitLabel}</div>
-                            <div className="text-slate-500 font-mono">{sp.gmcPid} · {sp.ownerName}</div>
-                          </div>
-                          <div className="font-semibold text-indigo-700">{formatINR(sp.annualTax)}/yr</div>
-                        </div>
-                      ))}
+                      <button
+                        type="button"
+                        onClick={() => setShowAddFlat((v) => !v)}
+                        className="text-[11px] font-semibold text-indigo-600 hover:underline cursor-pointer"
+                      >
+                        {showAddFlat ? 'Cancel' : '+ Add Flat / Sub-Holding'}
+                      </button>
                     </div>
-                  )}
+
+                    <FormModal
+                      open={showAddFlat}
+                      onClose={() => setShowAddFlat(false)}
+                      title={`Register Flat / Sub-Holding (${selectedProp.gmcPid})`}
+                      subtitle="Creates a permanent child GMC-PID and auto-calculates annual tax."
+                      maxWidth="lg"
+                    >
+                      <div className="space-y-3 text-xs">
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <div><label className="block font-semibold text-slate-700 mb-1">Unit Label</label><input value={flatForm.unitLabel} onChange={(e) => setFlatForm({ ...flatForm, unitLabel: e.target.value })} placeholder="Unit (e.g. Flat 3B)" className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white" /></div>
+                          <div><label className="block font-semibold text-slate-700 mb-1">Floor</label><input value={flatForm.floor} onChange={(e) => setFlatForm({ ...flatForm, floor: e.target.value })} placeholder="Floor" className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white" /></div>
+                          <div><label className="block font-semibold text-slate-700 mb-1">Area (sq ft)</label><input type="number" value={flatForm.areaSqFt} onChange={(e) => setFlatForm({ ...flatForm, areaSqFt: Number(e.target.value) })} className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white" /></div>
+                          <div><label className="block font-semibold text-slate-700 mb-1">Usage</label><select value={flatForm.usage} onChange={(e) => setFlatForm({ ...flatForm, usage: e.target.value as Property['usageType'] })} className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white"><option value="residential">Residential</option><option value="commercial">Commercial</option></select></div>
+                        </div>
+                        <div><label className="block font-semibold text-slate-700 mb-1">Flat Owner Name</label><input value={flatForm.ownerName} onChange={(e) => setFlatForm({ ...flatForm, ownerName: e.target.value })} placeholder="Flat owner name" className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white" /></div>
+                        <div className="flex justify-end gap-2 pt-1">
+                          <button type="button" onClick={() => setShowAddFlat(false)} className="px-3.5 py-2 rounded-lg border border-slate-300 text-slate-700 font-semibold cursor-pointer">Cancel</button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!flatForm.unitLabel.trim()) return;
+                              addSubPropertyUnit(selectedProp.gmcPid, flatForm);
+                              setShowAddFlat(false);
+                            }}
+                            className="px-4 py-2 rounded-lg bg-indigo-600 text-white font-semibold cursor-pointer"
+                          >
+                            Register Sub-Holding &amp; Compute Tax
+                          </button>
+                        </div>
+                      </div>
+                    </FormModal>
+
+                    {(selectedProp.subProperties ?? []).map((sp) => (
+                      <div key={sp.id} className="p-2 rounded border border-slate-200 bg-slate-50 text-[11px] flex items-center justify-between gap-2">
+                        <div>
+                          <div className="font-semibold text-slate-800">{sp.unitLabel} ({sp.floor})</div>
+                          <div className="text-slate-500 font-mono">{sp.gmcPid} · {sp.ownerName}</div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="font-semibold text-indigo-700">{formatINR(sp.annualTax)}/yr</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              payTaxOrFee({
+                                gmcPid: sp.gmcPid,
+                                amount: sp.annualTax,
+                                gateway: 'UPI',
+                                head: 'Property Tax',
+                                payerName: sp.ownerName,
+                              })
+                            }
+                            className="px-2 py-0.5 rounded bg-emerald-600 text-white font-semibold cursor-pointer"
+                          >
+                            Pay
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
 
                   <div className="flex gap-2 pt-1">
                     <button onClick={() => navigate('/payments')} className="flex-1 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 cursor-pointer">
@@ -349,14 +428,14 @@ export const PropertyHoldingModule: React.FC = () => {
 
       {tab === 'holding_apps' && (
         <div className="space-y-4">
-          {showNewForm && (
-            <form onSubmit={handleSubmitHolding} className="bg-white rounded-xl border border-indigo-200 p-5 shadow-sm space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="font-bold text-slate-900 text-sm">W1 · Apply for New Holding Number (ARV Self-Assessment Preview)</h3>
-                <button type="button" onClick={() => setShowNewForm(false)} className="text-slate-400 hover:text-slate-700 cursor-pointer">
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
+          <FormModal
+            open={showNewForm}
+            onClose={() => setShowNewForm(false)}
+            title="W1 · Apply for New Holding Number"
+            subtitle="Pre-filled property declaration with live ARV self-assessment preview."
+            maxWidth="2xl"
+          >
+            <form onSubmit={handleSubmitHolding} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
                 <div>
                   <label className="block font-medium text-slate-700 mb-1">Applicant Name</label>
@@ -375,7 +454,7 @@ export const PropertyHoldingModule: React.FC = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="block font-medium text-slate-700 mb-1">Road Category (Demo)</label>
+                  <label className="block font-medium text-slate-700 mb-1">Road Category</label>
                   <select value={form.roadCategory} onChange={(e) => setForm({ ...form, roadCategory: e.target.value as 'A' | 'B' | 'C' })} className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white">
                     <option value="A">Category A (₹4/sq ft/mo)</option>
                     <option value="B">Category B (₹3/sq ft/mo)</option>
@@ -410,11 +489,42 @@ export const PropertyHoldingModule: React.FC = () => {
                   <label className="block font-medium text-slate-700 mb-1">Age (Years)</label>
                   <input type="number" min={0} value={form.buildingAgeYears} onChange={(e) => setForm({ ...form, buildingAgeYears: Number(e.target.value) })} className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5" />
                 </div>
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">Floors</label>
+                  <input type="number" min={1} value={form.floors} onChange={(e) => setForm({ ...form, floors: Number(e.target.value) })} className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5" />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">Occupancy</label>
+                  <select value={form.occupancy} onChange={(e) => setForm({ ...form, occupancy: e.target.value as 'Self-occupied' | 'Rented' | 'Mixed' })} className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white">
+                    <option value="Self-occupied">Self-occupied</option>
+                    <option value="Rented">Rented</option>
+                    <option value="Mixed">Mixed</option>
+                  </select>
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block font-medium text-slate-700 mb-1">Existing GMC-PID (Optional)</label>
+                  <input value={form.existingGmcPid} onChange={(e) => setForm({ ...form, existingGmcPid: e.target.value })} placeholder="e.g. GMC-NRZ-W01-0001" className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 font-mono" />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block font-medium text-slate-700 mb-1">Upload Docs / Photos (Simulated)</label>
+                  <input
+                    type="file"
+                    multiple
+                    onChange={(e) => {
+                      const files = Array.from(e.target.files ?? []).map((f) => f.name);
+                      setUploadedDocNames(files);
+                    }}
+                    className="w-full border border-slate-200 rounded-lg px-2 py-1 text-[11px] bg-white"
+                  />
+                  {uploadedDocNames.length > 0 && (
+                    <div className="text-[10px] text-emerald-700 mt-0.5">Attached: {uploadedDocNames.join(', ')}</div>
+                  )}
+                </div>
               </div>
 
               <div className="p-3 rounded-lg bg-indigo-50 border border-indigo-200 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div>
-                  <span className="font-semibold text-indigo-900">ARV Preview (Demo value):</span>{' '}
+                  <span className="font-semibold text-indigo-900">ARV Preview:</span>{' '}
                   {form.builtUpAreaSqFt} × ₹{liveEstimate.breakdown.monthlyRate} × 12 × {liveEstimate.breakdown.usageFactor} × {liveEstimate.breakdown.constructionFactor} × {liveEstimate.breakdown.ageFactor} ={' '}
                   <strong>{formatINR(liveEstimate.annualArv)}</strong> → Annual Tax (12%):{' '}
                   <strong className="text-indigo-700">{formatINR(liveEstimate.annualTax)}</strong> + ₹600 SWM
@@ -424,9 +534,9 @@ export const PropertyHoldingModule: React.FC = () => {
                 </button>
               </div>
             </form>
-          )}
+          </FormModal>
 
-          {holdingApps.map((app) => {
+          {visibleHoldingApps.map((app) => {
             // Preserve the workflow version locked at application creation (§5)!
             const appWorkflow =
               workflows.find((w) => w.workflowId === app.workflowId && w.version === app.workflowVersion) ??
@@ -637,9 +747,18 @@ export const PropertyHoldingModule: React.FC = () => {
                 </button>
               </div>
             </div>
-            <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
-              <span>GIS Geo-tagged ({showQrModal.gisLat}, {showQrModal.gisLng})</span>
+            <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>GIS Geo-tagged ({showQrModal.gisLat}, {showQrModal.gisLng})</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="px-2.5 py-1 rounded bg-slate-900 text-white text-[11px] font-semibold hover:bg-indigo-700 cursor-pointer shrink-0"
+              >
+                Print / Save PDF
+              </button>
             </div>
           </div>
         </div>

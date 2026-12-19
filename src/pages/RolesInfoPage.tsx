@@ -141,17 +141,19 @@ export const RolesInfoPage: React.FC = () => {
 
           <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-2 text-xs">
             <h3 className="font-bold text-slate-900 text-sm flex items-center gap-1.5">
-              <Sparkles className="w-4 h-4 text-indigo-600" /> End-to-End 8-Step Demo Script (§12)
+              <Sparkles className="w-4 h-4 text-indigo-600" /> End-to-End 10-Step Process Guide (§S)
             </h3>
             <ol className="space-y-1 text-slate-600 list-decimal pl-4">
-              <li>Citizen applies for a new Holding Number (W1).</li>
-              <li>Verification Officer, Inspector, and Ward Officer approve it.</li>
-              <li>GMC-PID and demand appear; Citizen pays and gets a QR receipt.</li>
-              <li>Finance Officer reconciles the payment against bank scroll.</li>
-              <li>Citizen applies for Mutation; Officer rolls it back once, then approves.</li>
-              <li>TL Inspector opens a Smart Penalty case for an unlicensed shop.</li>
-              <li>Commissioner views every change on the Command Dashboard &amp; Audit Trail.</li>
-              <li>System Admin adds a workflow stage, publishes it, and shows it on a new application.</li>
+              <li>Apply for a holding number → approve → get PID and demand → pay → reconcile.</li>
+              <li>Apply for mutation → roll back once → approve → download certificate.</li>
+              <li>Fail a payment, then retry and match it in Bank Scroll.</li>
+              <li>Send a defaulter notice and record an objection and hearing.</li>
+              <li>Apply for a trade licence; penalise an unlicensed shop.</li>
+              <li>License a hoarding; remove an unauthorised one.</li>
+              <li>Raise a grievance through the call centre and close it.</li>
+              <li>Ask the Official AI assistant a question and check its source.</li>
+              <li>Commissioner views command dashboard and immutable audit trail.</li>
+              <li>Admin/Steward changes a master rate and adds a workflow stage.</li>
             </ol>
           </div>
         </div>
@@ -176,14 +178,14 @@ export const RolesInfoPage: React.FC = () => {
               ['6. Payment & Matching', '/payments', 'View dues & pay (Citizen) → Issue receipt (System) → Match bank records (System) → Fix mismatch or refund (Finance Officer)'],
               ['7. Defaulter Recovery', '/recovery', 'Flag & score (System) → Review case (Revenue Officer) → Send reminder (System) → Issue demand notice (Revenue Officer) → Pay or object (Taxpayer) → Recovery action (Enforcement Wing)'],
               ['8. Notice & Legal', '/recovery', 'Issue notice (Legal Cell) → File objection (Citizen) → Hold hearing (Hearing Officer) → Pass order (Hearing Officer) → Appeal if needed (Citizen)'],
-              ['9. Grievance & Call Centre', '/grievances', 'Raise complaint (Citizen) → Create ticket (Call Centre Agent) → Route & time SLA (System) → Resolve (Concerned officer) → Confirm or reopen (Citizen)'],
+              ['9. Grievance & Call Centre', '/grievance-whatsapp', 'Raise complaint (Citizen) → Create ticket (Call Centre Agent) → Route & time SLA (System) → Resolve (Concerned officer) → Confirm or reopen (Citizen)'],
               ['10. Document Check', '/properties', 'Upload (Applicant) → Verify (Verification Officer) → Approve/reject/re-submit (Verification Officer) → Notify (System)'],
               ['11. Door-to-Door Collection', '/recovery', 'Assign route (Revenue Officer) → Visit house (Field Collector) → Pay or take notice (Taxpayer) → Receipt & report (System) → Match collection (Finance Officer)'],
               ['12. File Tracking', '/mutation', 'Create file (Dept staff) → Forward (Current officer) → Return or roll back (Current officer) → Escalate if late (System) → Close (Approving officer)'],
-              ['13. Property Survey', '/gis', 'Survey area (GIS Cell) → Flag changes (System) → Verify on site (Revenue Inspector) → Revise assessment (Assessment Officer)'],
+              ['13. Property Survey', '/gis-survey', 'Survey area (GIS Cell) → Flag changes (System) → Verify on site (Revenue Inspector) → Revise assessment (Assessment Officer)'],
               ['14. Master Data Change', '/admin', 'Propose change (Data Steward) → Approve (Department Head) → Publish with date (System)'],
               ['15. Security Audit', '/admin', 'Audit & test (Security Auditor) → Assign fixes (System Admin) → Fix (IT Cell) → Retest & close (Security Auditor)'],
-              ['16. AI Assistant', '/ai-assistant', 'Ask question (GMC official) → Check access (System) → Answer with source (System) → Review before use (GMC official)'],
+              ['16. AI Assistant', '/official-ai', 'Ask question (GMC official) → Check access (System) → Answer with source (System) → Review before use (GMC official)'],
             ].map(([title, route, chain]) => (
               <div key={title} className="p-3 rounded-lg bg-slate-50 border border-slate-200/80 space-y-1">
                 <div className="flex items-center justify-between gap-2">

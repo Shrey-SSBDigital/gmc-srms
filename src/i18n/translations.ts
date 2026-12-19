@@ -39,7 +39,7 @@ export const TRANSLATIONS: Record<
     userChargeLabel: 'SWM User Charge',
     arrearsLabel: 'Arrears + Late Fee',
     rebateLabel: 'Early Rebate (5%)',
-    demoValueTag: 'Demo value',
+    demoValueTag: '',
     whatsappGreeting:
       'Namaskar! Welcome to GMC WhatsApp Seva Bot. Type "DUE GMC-Z1-W01-0001", "STATUS FTN-...", or "RECEIPT".',
     docWalletTitle: 'Citizen Document Wallet',
@@ -61,11 +61,11 @@ export const TRANSLATIONS: Record<
     userChargeLabel: 'আবৰ্জনা মাচুল (SWM)',
     arrearsLabel: 'বকেয়া + পলম মাচুল',
     rebateLabel: 'আগবতীয়া ৰেহাই (৫%)',
-    demoValueTag: 'ডেমো মান',
+    demoValueTag: '',
     whatsappGreeting:
       'নমস্কাৰ! GMC হোৱাটছএপ সেৱা বটলৈ স্বাগতম। "DUE GMC-Z1-W01-0001" বা "STATUS FTN-..." লিখক।',
     docWalletTitle: 'নাগৰিক নথিপত্ৰ ৱালেট',
-    otherServicesTitle: 'অন্যান্য পৌৰ মাচুল (ডেমো ষ্টাব)',
+    otherServicesTitle: 'অন্যান্য পৌৰ মাচুল',
     mobileSimTitle: 'GMC নাগৰিক মোবাইল এপ (চিমুলেচন)',
   },
   hi: {
@@ -83,7 +83,7 @@ export const TRANSLATIONS: Record<
     userChargeLabel: 'SWM उपयोगकर्ता शुल्क',
     arrearsLabel: 'बकाया + विलंब शुल्क',
     rebateLabel: 'शीघ्र भुगतान छूट (5%)',
-    demoValueTag: 'डेमो मान',
+    demoValueTag: '',
     whatsappGreeting:
       'नमस्कार! GMC व्हाट्सऐप सेवा बॉट में आपका स्वागत है। "DUE GMC-Z1-W01-0001" या "STATUS FTN-..." लिखें।',
     docWalletTitle: 'नागरिक दस्तावेज़ वॉलेट',

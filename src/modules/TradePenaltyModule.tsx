@@ -6,6 +6,7 @@ import { WARDS } from '../data/seedData';
 import { getRolePolicy } from '../engine/rbac';
 import { HoardingLicence, PenaltyCase, TradeLicence } from '../types/srms';
 import { DemoValueBadge, QrCodeSvg, SectionHeader, StatusBadge, formatINR, getWardName } from '../components/SharedUi';
+import { FormModal } from '../components/FormModal';
 
 const TL_CATEGORIES = [
   { label: 'Retail General', fee: 1000 },
@@ -49,6 +50,7 @@ export const TradePenaltyModule: React.FC = () => {
   }, [defaultTab]);
 
   const [query, setQuery] = useState('');
+  const [tlStatusFilter, setTlStatusFilter] = useState<'ALL' | TradeLicence['status']>('ALL');
   const [selectedEst, setSelectedEst] = useState<TradeLicence>(tradeLicences[0]);
   const [approvedPenalty, setApprovedPenalty] = useState(5000);
   const [photoCaptured, setPhotoCaptured] = useState(true);
@@ -57,37 +59,54 @@ export const TradePenaltyModule: React.FC = () => {
   const [ownerAck, setOwnerAck] = useState<PenaltyCase['ownerAckStatus']>('Digital Signature');
 
   const [tlForm, setTlForm] = useState({
-    businessName: '',
-    ownerName: persona?.name ?? 'Meera Agarwal',
+    businessName: 'Brahmaputra Mart',
+    ownerName: 'Rohan Das (Brahmaputra Mart)',
     ownerPhone: '+91 98640 33112',
     category: TL_CATEGORIES[0].label,
-    wardId: WARDS[3].id,
-    gmcPid: properties[3]?.gmcPid ?? 'GMC-EVZ-W04-0004',
+    wardId: WARDS[0].id,
+    gmcPid: properties[0]?.gmcPid ?? 'GMC-NRZ-W01-0001',
     docAttached: true,
   });
   const [tlError, setTlError] = useState('');
+  const [showTlModal, setShowTlModal] = useState(false);
 
   // Hoarding apply & detect forms
-  const [hAgency, setHAgency] = useState(persona?.name ?? 'Northeast Outdoor Media');
-  const [hLoc, setHLoc] = useState('');
+  const [hAgency, setHAgency] = useState('Rohan Das (Brahmaputra Mart)');
+  const [hLoc, setHLoc] = useState('GS Road Junction, Near Ganeshguri Flyover');
   const [hWard, setHWard] = useState(WARDS[0].id);
   const [hSize, setHSize] = useState(300);
   const [hType, setHType] = useState<HoardingLicence['type']>('Unipole');
-  const [unauthLoc, setUnauthLoc] = useState('');
+  const [unauthLoc, setUnauthLoc] = useState('Zoo Road Crossing Pillar #14');
+  const [showHoardingModal, setShowHoardingModal] = useState(false);
+  const [showUnauthModal, setShowUnauthModal] = useState(false);
 
   const selectedTlCat = TL_CATEGORIES.find((c) => c.label === tlForm.category) ?? TL_CATEGORIES[0];
 
   const computeMatrixPenalty = (est: TradeLicence) => {
-    if (est.status === 'Not Found') return { code: 'TL-NONE', label: 'No Trade Licence (Demo: ₹5,000)', amount: 5000 };
-    if (est.status === 'Suspended') return { code: 'TL-SUSPENDED', label: 'Suspended but Operating (Demo: ₹10,000)', amount: 10000 };
+    if (est.status === 'Not Found') return { code: 'TL-NONE', label: 'No Trade Licence (₹5,000)', amount: 5000 };
+    if (est.status === 'Suspended') return { code: 'TL-SUSPENDED', label: 'Suspended but Operating (₹10,000)', amount: 10000 };
     if (est.status === 'Expired') {
       const amt = 2000 + Math.max(1, est.daysOverdue) * 50;
-      return { code: 'TL-EXPIRED', label: `Expired (${est.daysOverdue}d × ₹50 + ₹2,000 Demo)`, amount: amt };
+      return { code: 'TL-EXPIRED', label: `Expired (${est.daysOverdue}d × ₹50 + ₹2,000)`, amount: amt };
     }
     return { code: 'TL-VALID', label: 'Valid Licence (₹0)', amount: 0 };
   };
 
   const matrixCalc = computeMatrixPenalty(selectedEst);
+
+  const tlStats = useMemo(() => {
+    const valid = tradeLicences.filter((t) => t.status === 'Valid').length;
+    const expired = tradeLicences.filter((t) => t.status === 'Expired').length;
+    const suspended = tradeLicences.filter((t) => t.status === 'Suspended').length;
+    const unlicensed = tradeLicences.filter((t) => t.status === 'Not Found').length;
+    const pending = tradeLicences.filter((t) => t.status === 'Pending Inspection' || t.status === 'Inspected').length;
+    return { valid, expired, suspended, unlicensed, pending };
+  }, [tradeLicences]);
+
+  const visibleTradeLicences = useMemo(() => {
+    if (tlStatusFilter === 'ALL') return tradeLicences;
+    return tradeLicences.filter((t) => t.status === tlStatusFilter);
+  }, [tradeLicences, tlStatusFilter]);
 
   const filteredTL = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -148,8 +167,17 @@ export const TradePenaltyModule: React.FC = () => {
       wardId: tlForm.wardId,
       gmcPid: tlForm.gmcPid,
     });
-    setTlForm((prev) => ({ ...prev, businessName: '' }));
+    setTlForm((prev) => ({ ...prev, businessName: 'Brahmaputra Mart & General Store' }));
+    setShowTlModal(false);
   };
+
+  const penaltyStats = useMemo(() => {
+    const totalAmt = penalties.reduce((s, p) => s + p.approvedPenalty, 0);
+    const collectedAmt = penalties.filter((p) => p.paymentStatus === 'Paid').reduce((s, p) => s + p.approvedPenalty, 0);
+    const pendingAmt = totalAmt - collectedAmt;
+    const escalatedCount = penalties.filter((p) => p.escalatedToEnforcement).length;
+    return { total: penalties.length, totalAmt, collectedAmt, pendingAmt, escalatedCount };
+  }, [penalties]);
 
   const showSmartPenaltyTab = policy.canIssueSmartPenalty || policy.canPayDues || policy.canEnforceAttachmentOrSealing || policy.canViewCommandDashboard;
   const showTlTab = policy.canApplyTradeLicence || policy.canInspectTradeLicence || policy.canApproveTradeLicence || policy.canEnforceAttachmentOrSealing || policy.canViewCommandDashboard;
@@ -191,41 +219,83 @@ export const TradePenaltyModule: React.FC = () => {
       {tab === 'trade_licences' && (
         <div className="space-y-4">
           {policy.canApplyTradeLicence && (
-            <form onSubmit={handleApplyTradeLicence} className="bg-white rounded-xl border border-indigo-200 p-4 shadow-sm space-y-3 text-xs">
-              <div className="flex items-center justify-between">
-                <h3 className="font-bold text-slate-900 text-sm flex items-center gap-1.5">
-                  <Plus className="w-4 h-4 text-indigo-600" /> Apply for Trade Licence with Fee
-                </h3>
-                <StatusBadge label={`Fee: ${formatINR(selectedTlCat.fee)}/yr (Demo)`} tone="indigo" />
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <input value={tlForm.businessName} onChange={(e) => setTlForm({ ...tlForm, businessName: e.target.value })} placeholder="Business / Shop Name *" className="border border-slate-200 rounded-lg px-2.5 py-1.5" />
-                <select value={tlForm.category} onChange={(e) => setTlForm({ ...tlForm, category: e.target.value })} className="border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white">
-                  {TL_CATEGORIES.map((c) => (
-                    <option key={c.label} value={c.label}>{c.label} ({formatINR(c.fee)}/yr)</option>
-                  ))}
-                </select>
-                <select value={tlForm.wardId} onChange={(e) => setTlForm({ ...tlForm, wardId: e.target.value })} className="border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white">
-                  {WARDS.map((w) => (
-                    <option key={w.id} value={w.id}>Ward {w.number} · {w.name}</option>
-                  ))}
-                </select>
-                <input value={tlForm.ownerName} onChange={(e) => setTlForm({ ...tlForm, ownerName: e.target.value })} placeholder="Owner Name" className="border border-slate-200 rounded-lg px-2.5 py-1.5" />
-                <input value={tlForm.ownerPhone} onChange={(e) => setTlForm({ ...tlForm, ownerPhone: e.target.value })} placeholder="Mobile" className="border border-slate-200 rounded-lg px-2.5 py-1.5" />
-                <input value={tlForm.gmcPid} onChange={(e) => setTlForm({ ...tlForm, gmcPid: e.target.value })} placeholder="GMC-PID" className="border border-slate-200 rounded-lg px-2.5 py-1.5 font-mono" />
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <label className="inline-flex items-center gap-2 text-slate-700 font-medium cursor-pointer">
-                  <input type="checkbox" checked={tlForm.docAttached} onChange={(e) => setTlForm({ ...tlForm, docAttached: e.target.checked })} />
-                  Premises proof uploaded &amp; Fee paid (Mock)
-                </label>
-                <button type="submit" className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold cursor-pointer">
-                  <Plus className="w-3.5 h-3.5" /> Submit Trade Licence Application
-                </button>
-              </div>
-              {tlError && <div className="text-rose-600 font-semibold">{tlError}</div>}
-            </form>
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setShowTlModal(true)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
+              >
+                <Plus className="w-4 h-4" /> Apply for Trade Licence
+              </button>
+              <FormModal
+                open={showTlModal}
+                onClose={() => setShowTlModal(false)}
+                title="Apply for Trade Licence with Fee"
+                subtitle="Application submits directly to Inspection queue."
+                maxWidth="2xl"
+              >
+                <form onSubmit={handleApplyTradeLicence} className="space-y-3 text-xs">
+                  <div className="flex justify-end">
+                    <StatusBadge label={`Fee: ${formatINR(selectedTlCat.fee)}/yr`} tone="indigo" />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <input value={tlForm.businessName} onChange={(e) => setTlForm({ ...tlForm, businessName: e.target.value })} placeholder="Business / Shop Name *" className="border border-slate-200 rounded-lg px-2.5 py-2" />
+                    <select value={tlForm.category} onChange={(e) => setTlForm({ ...tlForm, category: e.target.value })} className="border border-slate-200 rounded-lg px-2.5 py-2 bg-white">
+                      {TL_CATEGORIES.map((c) => (
+                        <option key={c.label} value={c.label}>{c.label} ({formatINR(c.fee)}/yr)</option>
+                      ))}
+                    </select>
+                    <select value={tlForm.wardId} onChange={(e) => setTlForm({ ...tlForm, wardId: e.target.value })} className="border border-slate-200 rounded-lg px-2.5 py-2 bg-white">
+                      {WARDS.map((w) => (
+                        <option key={w.id} value={w.id}>Ward {w.number} · {w.name}</option>
+                      ))}
+                    </select>
+                    <input value={tlForm.ownerName} onChange={(e) => setTlForm({ ...tlForm, ownerName: e.target.value })} placeholder="Owner Name" className="border border-slate-200 rounded-lg px-2.5 py-2" />
+                    <input value={tlForm.ownerPhone} onChange={(e) => setTlForm({ ...tlForm, ownerPhone: e.target.value })} placeholder="Mobile" className="border border-slate-200 rounded-lg px-2.5 py-2" />
+                    <input value={tlForm.gmcPid} onChange={(e) => setTlForm({ ...tlForm, gmcPid: e.target.value })} placeholder="GMC-PID" className="border border-slate-200 rounded-lg px-2.5 py-2 font-mono" />
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+                    <label className="inline-flex items-center gap-2 text-slate-700 font-medium cursor-pointer">
+                      <input type="checkbox" checked={tlForm.docAttached} onChange={(e) => setTlForm({ ...tlForm, docAttached: e.target.checked })} />
+                      Premises proof uploaded &amp; Fee paid (Mock)
+                    </label>
+                    <div className="flex gap-2">
+                      <button type="button" onClick={() => setShowTlModal(false)} className="px-3.5 py-2 rounded-lg border border-slate-300 text-slate-700 font-semibold cursor-pointer">Cancel</button>
+                      <button type="submit" className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold cursor-pointer">
+                        <Plus className="w-3.5 h-3.5" /> Submit Trade Licence Application
+                      </button>
+                    </div>
+                  </div>
+                  {tlError && <div className="text-rose-600 font-semibold">{tlError}</div>}
+                </form>
+              </FormModal>
+            </div>
           )}
+
+          {/* Expired & Unlicensed Summary Dashboard + Filter */}
+          <div className="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              {([
+                ['ALL', `All (${tradeLicences.length})`, 'bg-slate-900 text-white'],
+                ['Valid', `Valid (${tlStats.valid})`, 'bg-emerald-600 text-white'],
+                ['Expired', `Expired (${tlStats.expired})`, 'bg-amber-600 text-white'],
+                ['Suspended', `Suspended (${tlStats.suspended})`, 'bg-rose-600 text-white'],
+                ['Not Found', `Unlicensed (${tlStats.unlicensed})`, 'bg-rose-700 text-white'],
+                ['Pending Inspection', `Pending (${tlStats.pending})`, 'bg-indigo-600 text-white'],
+              ] as const).map(([key, label, activeCls]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setTlStatusFilter(key)}
+                  className={`px-2.5 py-1 rounded-lg font-semibold cursor-pointer ${
+                    tlStatusFilter === key ? activeCls : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
 
           <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
             <div className="overflow-x-auto max-h-[480px]">
@@ -240,7 +310,7 @@ export const TradePenaltyModule: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {tradeLicences.map((t) => (
+                  {visibleTradeLicences.map((t) => (
                     <tr key={t.tlNo} className="hover:bg-slate-50">
                       <td className="py-2.5 px-3">
                         <div className="font-mono font-bold text-indigo-700">{t.tlNo}</div>
@@ -249,10 +319,11 @@ export const TradePenaltyModule: React.FC = () => {
                       <td className="py-2.5 px-3">
                         <div className="font-semibold text-slate-900 flex items-center gap-1"><Store className="w-3.5 h-3.5 text-slate-400" /> {t.businessName}</div>
                         <div className="text-[11px] text-slate-500">{t.ownerName} · {getWardName(t.wardId)}</div>
+                        <div className="text-[10px] font-mono text-slate-400 flex items-center gap-1 mt-0.5"><MapPin className="w-3 h-3 text-emerald-600" /> {t.gisLat.toFixed(4)}, {t.gisLng.toFixed(4)}</div>
                       </td>
                       <td className="py-2.5 px-3">
                         <div>{t.category}</div>
-                        <div className="text-[11px] text-slate-500">{formatINR(t.annualFee)}/yr (Demo)</div>
+                        <div className="text-[11px] text-slate-500">{formatINR(t.annualFee)}/yr</div>
                       </td>
                       <td className="py-2.5 px-3">
                         <StatusBadge
@@ -383,6 +454,24 @@ export const TradePenaltyModule: React.FC = () => {
           )}
 
           <div className={`${policy.canIssueSmartPenalty ? 'lg:col-span-7' : 'lg:col-span-12'} space-y-3`}>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+              <div className="bg-white rounded-xl border border-slate-200 p-3 shadow-sm">
+                <div className="text-[10px] text-slate-500 uppercase font-semibold">Issued ({penaltyStats.total})</div>
+                <div className="text-base font-bold text-slate-900">{formatINR(penaltyStats.totalAmt)}</div>
+              </div>
+              <div className="bg-white rounded-xl border border-slate-200 p-3 shadow-sm">
+                <div className="text-[10px] text-slate-500 uppercase font-semibold">Collected</div>
+                <div className="text-base font-bold text-emerald-700">{formatINR(penaltyStats.collectedAmt)}</div>
+              </div>
+              <div className="bg-white rounded-xl border border-slate-200 p-3 shadow-sm">
+                <div className="text-[10px] text-slate-500 uppercase font-semibold">Pending Recovery</div>
+                <div className="text-base font-bold text-rose-700">{formatINR(penaltyStats.pendingAmt)}</div>
+              </div>
+              <div className="bg-white rounded-xl border border-slate-200 p-3 shadow-sm">
+                <div className="text-[10px] text-slate-500 uppercase font-semibold">Escalated</div>
+                <div className="text-base font-bold text-purple-700">{penaltyStats.escalatedCount} cases</div>
+              </div>
+            </div>
             <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center gap-2">
               <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
               <span>Unpaid penalty notices support reminders (System) and escalation to Enforcement Wing for sealing/recovery.</span>
@@ -439,55 +528,46 @@ export const TradePenaltyModule: React.FC = () => {
 
       {tab === 'hoardings' && (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             {policy.canApplyHoarding && (
-              <div className="bg-white rounded-xl border border-indigo-200 p-4 shadow-sm space-y-2.5 text-xs">
-                <h3 className="font-bold text-slate-900 text-sm">Advertisement Apply (Agency / Owner)</h3>
-                <div className="grid grid-cols-2 gap-2">
-                  <input value={hAgency} onChange={(e) => setHAgency(e.target.value)} placeholder="Agency Name" className="border border-slate-200 rounded-lg px-2.5 py-1.5" />
-                  <input value={hLoc} onChange={(e) => setHLoc(e.target.value)} placeholder="Location *" className="border border-slate-200 rounded-lg px-2.5 py-1.5" />
-                  <select value={hWard} onChange={(e) => setHWard(e.target.value)} className="border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white">
-                    {WARDS.map((w) => (
-                      <option key={w.id} value={w.id}>W{w.number} · {w.name}</option>
-                    ))}
-                  </select>
-                  <div className="flex gap-1.5">
-                    <select value={hType} onChange={(e) => setHType(e.target.value as HoardingLicence['type'])} className="flex-1 border border-slate-200 rounded-lg px-2 py-1.5 bg-white">
-                      <option value="Unipole">Unipole</option><option value="Digital LED">Digital LED</option><option value="Gantry">Gantry</option><option value="Rooftop">Rooftop</option>
-                    </select>
-                    <input type="number" value={hSize} onChange={(e) => setHSize(Number(e.target.value))} className="w-20 border border-slate-200 rounded-lg px-2 py-1.5" />
-                  </div>
-                </div>
-                <button
-                  onClick={() => {
-                    if (!hAgency.trim() || !hLoc.trim()) return;
-                    applyHoarding({ agencyName: hAgency, location: hLoc, wardId: hWard, sizeSqFt: hSize, type: hType });
-                    setHLoc('');
-                  }}
-                  className="px-4 py-1.5 rounded-lg bg-indigo-600 text-white font-semibold cursor-pointer"
-                >
-                  Apply Hoarding Licence
+              <>
+                <button type="button" onClick={() => setShowHoardingModal(true)} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
+                  <Plus className="w-4 h-4" /> Apply Hoarding Licence
                 </button>
-              </div>
+                <FormModal open={showHoardingModal} onClose={() => setShowHoardingModal(false)} title="Apply Hoarding / Advertisement Licence" subtitle="Submits for Revenue Inspector site check & Hoarding Cell approval." maxWidth="lg">
+                  <div className="space-y-3 text-xs">
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div><label className="block font-semibold text-slate-700 mb-1">Agency Name</label><input value={hAgency} onChange={(e) => setHAgency(e.target.value)} className="w-full border border-slate-200 rounded-lg px-2.5 py-2" /></div>
+                      <div><label className="block font-semibold text-slate-700 mb-1">Ward</label><select value={hWard} onChange={(e) => setHWard(e.target.value)} className="w-full border border-slate-200 rounded-lg px-2.5 py-2 bg-white">{WARDS.map((w) => (<option key={w.id} value={w.id}>W{w.number} · {w.name}</option>))}</select></div>
+                      <div className="col-span-2"><label className="block font-semibold text-slate-700 mb-1">Site Location</label><input value={hLoc} onChange={(e) => setHLoc(e.target.value)} className="w-full border border-slate-200 rounded-lg px-2.5 py-2" /></div>
+                      <div><label className="block font-semibold text-slate-700 mb-1">Structure Type</label><select value={hType} onChange={(e) => setHType(e.target.value as HoardingLicence['type'])} className="w-full border border-slate-200 rounded-lg px-2.5 py-2 bg-white"><option value="Unipole">Unipole</option><option value="Digital LED">Digital LED</option><option value="Gantry">Gantry</option><option value="Rooftop">Rooftop</option></select></div>
+                      <div><label className="block font-semibold text-slate-700 mb-1">Size (sq ft)</label><input type="number" value={hSize} onChange={(e) => setHSize(Number(e.target.value))} className="w-full border border-slate-200 rounded-lg px-2.5 py-2" /></div>
+                    </div>
+                    <div className="flex justify-end gap-2 pt-1">
+                      <button type="button" onClick={() => setShowHoardingModal(false)} className="px-3.5 py-2 rounded-lg border border-slate-300 text-slate-700 font-semibold cursor-pointer">Cancel</button>
+                      <button onClick={() => { if (!hAgency.trim() || !hLoc.trim()) return; applyHoarding({ agencyName: hAgency, location: hLoc, wardId: hWard, sizeSqFt: hSize, type: hType }); setShowHoardingModal(false); }} className="px-4 py-2 rounded-lg bg-indigo-600 text-white font-semibold cursor-pointer">Submit Hoarding Application</button>
+                    </div>
+                  </div>
+                </FormModal>
+              </>
             )}
 
             {policy.canDetectUnauthorisedHoarding && (
-              <div className="bg-white rounded-xl border border-rose-200 p-4 shadow-sm space-y-2.5 text-xs">
-                <h3 className="font-bold text-rose-900 text-sm">Detect Unauthorised Hoarding (GIS Cell / RI)</h3>
-                <div className="flex gap-2">
-                  <input value={unauthLoc} onChange={(e) => setUnauthLoc(e.target.value)} placeholder="Unauthorised site location..." className="flex-1 border border-slate-200 rounded-lg px-2.5 py-1.5" />
-                  <button
-                    onClick={() => {
-                      if (!unauthLoc.trim()) return;
-                      detectUnauthorisedHoarding(unauthLoc, hWard, 250);
-                      setUnauthLoc('');
-                    }}
-                    className="px-3.5 py-1.5 rounded-lg bg-rose-600 text-white font-semibold cursor-pointer"
-                  >
-                    Flag Unauthorised
-                  </button>
-                </div>
-              </div>
+              <>
+                <button type="button" onClick={() => setShowUnauthModal(true)} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer">
+                  <ShieldAlert className="w-4 h-4" /> Flag Unauthorised Hoarding
+                </button>
+                <FormModal open={showUnauthModal} onClose={() => setShowUnauthModal(false)} title="Flag Unauthorised Hoarding (GIS Cell / RI)" subtitle="Creates an enforcement case awaiting Hoarding Cell notice." maxWidth="md">
+                  <div className="space-y-3 text-xs">
+                    <div><label className="block font-semibold text-slate-700 mb-1">Unauthorised Location</label><input value={unauthLoc} onChange={(e) => setUnauthLoc(e.target.value)} className="w-full border border-slate-200 rounded-lg px-2.5 py-2" /></div>
+                    <div><label className="block font-semibold text-slate-700 mb-1">Ward</label><select value={hWard} onChange={(e) => setHWard(e.target.value)} className="w-full border border-slate-200 rounded-lg px-2.5 py-2 bg-white">{WARDS.map((w) => (<option key={w.id} value={w.id}>W{w.number} · {w.name}</option>))}</select></div>
+                    <div className="flex justify-end gap-2 pt-1">
+                      <button type="button" onClick={() => setShowUnauthModal(false)} className="px-3.5 py-2 rounded-lg border border-slate-300 text-slate-700 font-semibold cursor-pointer">Cancel</button>
+                      <button onClick={() => { if (!unauthLoc.trim()) return; detectUnauthorisedHoarding(unauthLoc, hWard, 250); setShowUnauthModal(false); }} className="px-4 py-2 rounded-lg bg-rose-600 text-white font-semibold cursor-pointer">Flag Unauthorised</button>
+                    </div>
+                  </div>
+                </FormModal>
+              </>
             )}
           </div>
 

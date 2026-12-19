@@ -58,14 +58,16 @@ const NAV_ITEMS = [
 ];
 
 const DEMO_STEPS = [
-  { step: 1, label: 'Citizen applies for a Holding Number (W1)', route: '/properties', role: 'usr-citizen' },
-  { step: 2, label: 'Verifier, Inspector & Ward Officer approve it', route: '/properties', role: 'usr-verifier' },
-  { step: 3, label: 'GMC-PID & demand appear; Citizen pays & gets QR receipt', route: '/payments', role: 'usr-citizen' },
-  { step: 4, label: 'Finance reconciles payment against bank scroll', route: '/payments', role: 'usr-finance' },
-  { step: 5, label: 'Citizen applies Mutation; Officer rolls back once, then approves', route: '/mutation', role: 'usr-mutation' },
-  { step: 6, label: 'TL Inspector opens Smart Penalty for unlicensed shop', route: '/trade-penalty', role: 'usr-tl' },
-  { step: 7, label: 'Commissioner views every change on Dashboard & Audit Trail', route: '/dashboard', role: 'usr-commissioner' },
-  { step: 8, label: 'Admin adds a workflow stage, publishes, shows on new app', route: '/admin', role: 'usr-admin' },
+  { step: 1, label: 'Apply holding → approve → get PID & demand → pay → reconcile', route: '/properties', role: 'usr-citizen' },
+  { step: 2, label: 'Apply mutation → roll back once → approve → download cert', route: '/mutation', role: 'usr-mutation' },
+  { step: 3, label: 'Fail a payment, then retry and match it in Bank Scroll', route: '/payments', role: 'usr-citizen' },
+  { step: 4, label: 'Send defaulter notice & record objection + hearing', route: '/recovery', role: 'usr-revenue' },
+  { step: 5, label: 'Apply for a trade licence; penalise an unlicensed shop', route: '/trade-penalty', role: 'usr-tl' },
+  { step: 6, label: 'License a hoarding; remove an unauthorised one', route: '/trade-penalty', role: 'usr-hoarding' },
+  { step: 7, label: 'Raise a grievance through the call centre & close it', route: '/grievance-whatsapp', role: 'usr-callcentre' },
+  { step: 8, label: 'Ask the Official AI Assistant a question & check source', route: '/official-ai', role: 'usr-commissioner' },
+  { step: 9, label: 'Commissioner views dashboard KPIs & audit trail', route: '/dashboard', role: 'usr-commissioner' },
+  { step: 10, label: 'Admin changes a master rate & adds a workflow stage', route: '/admin', role: 'usr-admin' },
 ];
 
 const AuthenticatedShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -75,6 +77,7 @@ const AuthenticatedShell: React.FC<{ children: React.ReactNode }> = ({ children 
     persona,
     switchPersonaDirect,
     logout,
+    resetTesterDemoData,
     resetDemoData,
     notifications,
     toast,
@@ -119,7 +122,7 @@ const AuthenticatedShell: React.FC<{ children: React.ReactNode }> = ({ children 
         <div className="px-4 py-4 border-b border-slate-800 flex items-center justify-between">
           <button onClick={() => navigate(policy.homeRoute)} className="text-left cursor-pointer">
             <div className="text-[10px] font-bold uppercase tracking-widest text-emerald-400">Guwahati Municipal Corp.</div>
-            <div className="text-base font-extrabold tracking-tight text-white">GMC-SRMS Demo</div>
+            <div className="text-base font-extrabold tracking-tight text-white">GMC-SRMS</div>
             <div className="text-[10px] text-slate-400">Separation of Concerns Active</div>
           </button>
           <button onClick={() => setSidebarOpen(false)} className="lg:hidden text-slate-400 hover:text-white cursor-pointer">
@@ -202,10 +205,18 @@ const AuthenticatedShell: React.FC<{ children: React.ReactNode }> = ({ children 
 
           <div className="flex items-center gap-2 flex-wrap">
             <button
+              onClick={resetTesterDemoData}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold hover:bg-amber-100 cursor-pointer"
+              title="Resets Vikram Talukdar & Rohan Das records back to initial state"
+            >
+              <RotateCcw className="w-3.5 h-3.5" /> Reset Users
+            </button>
+
+            <button
               onClick={() => setShowDemoGuide(!showDemoGuide)}
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-semibold hover:bg-indigo-100 cursor-pointer"
             >
-              <ListChecks className="w-3.5 h-3.5" /> 8-Step Demo Script
+              <ListChecks className="w-3.5 h-3.5" /> 10-Step Guide
             </button>
 
             <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1">
@@ -268,7 +279,7 @@ const AuthenticatedShell: React.FC<{ children: React.ReactNode }> = ({ children 
           <div className="bg-slate-900 text-white px-4 py-3 border-b border-slate-800 text-xs">
             <div className="max-w-[1440px] mx-auto space-y-2">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-emerald-400">§12 End-to-End Demo Script — Click any step to jump with the required role:</span>
+                <span className="font-bold text-emerald-400">§S 10-Step Guide — Click any step to jump with the required role:</span>
                 <button onClick={() => setShowDemoGuide(false)} className="text-slate-400 hover:text-white cursor-pointer"><X className="w-4 h-4" /></button>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">

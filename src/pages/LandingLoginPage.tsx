@@ -130,7 +130,7 @@ export const LandingLoginPage: React.FC = () => {
     setError('');
     const target = mfaPendingPersona;
     if (!verifyMfa(mfaInput)) {
-      setError('Invalid MFA OTP code. Use the pre-filled 6-digit demo code.');
+      setError('Invalid MFA OTP code. Use the pre-filled 6-digit code.');
       return;
     }
     if (target) {
@@ -171,7 +171,7 @@ export const LandingLoginPage: React.FC = () => {
                 </span>
                 <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-400/25">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  Live Demo Portal
+                  Live Portal
                 </span>
               </div>
               <div className="text-[11px] text-slate-400">
@@ -253,7 +253,7 @@ export const LandingLoginPage: React.FC = () => {
             <div className="hidden sm:flex flex-wrap items-center justify-center lg:justify-start gap-x-5 gap-y-2 text-xs text-slate-400 pt-1">
               <span className="inline-flex items-center gap-1.5">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                Pre-filled demo login &amp; 2-step MFA
+                Pre-filled login &amp; 2-step MFA
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
@@ -431,7 +431,7 @@ export const LandingLoginPage: React.FC = () => {
                     </div>
 
                     <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-2 text-emerald-900">
-                      <span className="font-medium">Demo Authenticator OTP:</span>
+                      <span className="font-medium">Authenticator OTP:</span>
                       <span className="font-mono font-extrabold text-sm tracking-widest bg-white px-2.5 py-1 rounded-lg border border-emerald-200 text-emerald-700">
                         {mfaPendingPersona.mfaCode}
                       </span>
@@ -482,9 +482,9 @@ export const LandingLoginPage: React.FC = () => {
         <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
           <span className="inline-flex items-center gap-1.5">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-            Static Browser Demo · Strict RBAC Separation across 19 Roles · Mock External Services
+            Guwahati Municipal Corporation · Strict RBAC Separation across 19 Roles
           </span>
-          <span className="text-slate-500">All tax rates &amp; SLA figures are labelled Demo values</span>
+          <span className="text-slate-500">Smart Revenue Management System</span>
         </div>
       </footer>
     </div>

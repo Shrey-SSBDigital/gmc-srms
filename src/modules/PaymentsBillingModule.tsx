@@ -4,21 +4,27 @@ import { Banknote, CheckCircle2, CreditCard, FileSpreadsheet, Plus, QrCode, Refr
 import { useSrms } from '../context/SrmsContext';
 import { ZONES } from '../data/seedData';
 import { getRolePolicy } from '../engine/rbac';
-import { PaymentTransaction, RevenueHead, StubDemandItem } from '../types/srms';
+import { DemandRevisionRequest, PaymentTransaction, RevenueHead, StubDemandItem } from '../types/srms';
 import { DemoValueBadge, QrCodeSvg, SectionHeader, StatusBadge, formatINR, getWardName } from '../components/SharedUi';
+import { FormModal } from '../components/FormModal';
 
 export const PaymentsBillingModule: React.FC = () => {
   const navigate = useNavigate();
   const {
     persona,
     properties,
+    scopedProperties,
     payments,
     bankScroll,
     demandBatches,
+    demandRevisions,
     stubDemands,
     payTaxOrFee,
+    retryFailedPayment,
     runDemandRoll,
     approveDemandRoll,
+    requestDemandRevision,
+    reviewDemandRevision,
     reconcileScrollItem,
     runAutoMatchScroll,
     createStubDemand,
@@ -32,34 +38,51 @@ export const PaymentsBillingModule: React.FC = () => {
   const [applyEarlyRebate, setApplyEarlyRebate] = useState(true);
   const [receiptModal, setReceiptModal] = useState<PaymentTransaction | null>(null);
   const [rollZone, setRollZone] = useState('All Zones');
+  const [rollSurchargePct, setRollSurchargePct] = useState(0);
+  const [revPid, setRevPid] = useState('GMC-EVZ-W04-0016');
+  const [revType, setRevType] = useState<DemandRevisionRequest['adjustmentType']>('Arrear Correction');
+  const [revDelta, setRevDelta] = useState(-500);
+  const [revReason, setRevReason] = useState('Duplicate arrear entry corrected per Ward verification.');
+  const [showRevModal, setShowRevModal] = useState(false);
+  const [showStubModal, setShowStubModal] = useState(false);
+  const [revRemarksMap, setRevRemarksMap] = useState<Record<string, string>>({});
   const policy = getRolePolicy(persona?.roleId);
+  const isSelfScope = persona?.scope === 'self';
+  const ownedPidSet = useMemo(() => new Set(scopedProperties.map((p) => p.gmcPid)), [scopedProperties]);
+  const visiblePayments = useMemo(() => {
+    if (!isSelfScope) return payments;
+    const myName = (persona?.name ?? '').toLowerCase();
+    return payments.filter((p) => p.payerName.toLowerCase() === myName || ownedPidSet.has(p.gmcPid));
+  }, [payments, isSelfScope, persona?.name, ownedPidSet]);
 
   // Stub demand form
   const [stubHead, setStubHead] = useState<StubDemandItem['head']>('SWM User Charge');
-  const [stubApplicant, setStubApplicant] = useState('Aarav Mahanta');
-  const [stubPid, setStubPid] = useState('GMC-NRZ-W01-0001');
+  const [stubApplicant, setStubApplicant] = useState('Vikram Talukdar');
+  const [stubPid, setStubPid] = useState('GMC-EVZ-W04-0016');
   const [stubDesc, setStubDesc] = useState('Annual municipal user fee');
   const [stubAmount, setStubAmount] = useState(600);
 
   const selectedProperty = useMemo(() => {
+    const source = isSelfScope ? scopedProperties : properties;
     const q = pidQuery.trim().toLowerCase();
     return (
-      properties.find((p) => p.gmcPid.toLowerCase() === q || (p.holdingNo ?? '').toLowerCase() === q) ??
-      properties.find((p) => p.ownerName.toLowerCase().includes(q)) ??
-      properties[0]
+      source.find((p) => p.gmcPid.toLowerCase() === q || (p.holdingNo ?? '').toLowerCase() === q) ??
+      source.find((p) => p.ownerName.toLowerCase().includes(q)) ??
+      source[0]
     );
-  }, [properties, pidQuery]);
+  }, [properties, scopedProperties, isSelfScope, pidQuery]);
 
   const payableSummary = useMemo(() => {
-    if (!selectedProperty) return { tax: 0, swm: 0, arrears: 0, lateFee: 0, rebate: 0, total: 0 };
+    if (!selectedProperty) return { tax: 0, swm: 0, arrears: 0, lateFee: 0, surcharge: 0, rebate: 0, total: 0 };
     const tax = selectedProperty.currentDue > 0 ? selectedProperty.annualTax : 0;
     const swm = selectedProperty.currentDue > 0 ? selectedProperty.swmCharge : 0;
     const arrears = selectedProperty.arrears;
     const lateFee = selectedProperty.penaltyDue;
+    const surcharge = Math.round(tax * (Math.max(0, rollSurchargePct) / 100));
     const rebate = applyEarlyRebate && arrears === 0 && tax > 0 ? Math.round(tax * 0.05) : 0; // 5% Demo value
-    const total = Math.max(0, tax + swm + arrears + lateFee - rebate);
-    return { tax, swm, arrears, lateFee, rebate, total };
-  }, [selectedProperty, applyEarlyRebate]);
+    const total = Math.max(0, tax + swm + arrears + lateFee + surcharge - rebate);
+    return { tax, swm, arrears, lateFee, surcharge, rebate, total };
+  }, [selectedProperty, applyEarlyRebate, rollSurchargePct]);
 
   const handlePay = (head: RevenueHead, amount: number) => {
     if (!selectedProperty || amount <= 0) return;
@@ -143,7 +166,7 @@ export const PaymentsBillingModule: React.FC = () => {
                     )}
                   </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
                     <div className="bg-white p-2.5 rounded-lg border border-slate-200">
                       <div className="text-[10px] text-slate-500 uppercase">Tax (12% ARV)</div>
                       <div className="font-bold text-slate-900">{formatINR(payableSummary.tax)}</div>
@@ -155,6 +178,10 @@ export const PaymentsBillingModule: React.FC = () => {
                     <div className="bg-white p-2.5 rounded-lg border border-slate-200">
                       <div className="text-[10px] text-slate-500 uppercase">Arrears + 1%/mo</div>
                       <div className="font-bold text-rose-700">{formatINR(payableSummary.arrears + payableSummary.lateFee)}</div>
+                    </div>
+                    <div className="bg-white p-2.5 rounded-lg border border-slate-200">
+                      <div className="text-[10px] text-slate-500 uppercase">Surcharge ({rollSurchargePct}%)</div>
+                      <div className="font-bold text-amber-700">{formatINR(payableSummary.surcharge)}</div>
                     </div>
                     <div className="bg-white p-2.5 rounded-lg border border-slate-200">
                       <div className="text-[10px] text-slate-500 uppercase">5% Early Rebate</div>
@@ -187,12 +214,21 @@ export const PaymentsBillingModule: React.FC = () => {
                           <option value="Failed">Outcome: Failed</option>
                         </select>
                       </div>
-                      <button
-                        onClick={() => handlePay('Property Tax', payableSummary.total)}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 cursor-pointer"
-                      >
-                        <CreditCard className="w-4 h-4" /> Pay {formatINR(payableSummary.total)}
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => window.print()}
+                          className="inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+                        >
+                          Print Demand Notice
+                        </button>
+                        <button
+                          onClick={() => handlePay('Property Tax', payableSummary.total)}
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 cursor-pointer"
+                        >
+                          <CreditCard className="w-4 h-4" /> Pay {formatINR(payableSummary.total)}
+                        </button>
+                      </div>
                     </div>
                   ) : (
                     <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center justify-between">
@@ -229,7 +265,7 @@ export const PaymentsBillingModule: React.FC = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {payments.map((p) => (
+                    {visiblePayments.map((p) => (
                       <tr key={p.id} className="hover:bg-slate-50">
                         <td className="py-2 px-3 font-mono font-semibold text-indigo-700">{p.receiptNo}</td>
                         <td className="py-2 px-3">
@@ -248,9 +284,19 @@ export const PaymentsBillingModule: React.FC = () => {
                           />
                         </td>
                         <td className="py-2 px-3">
-                          <button onClick={() => setReceiptModal(p)} className="p-1.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">
-                            <QrCode className="w-3.5 h-3.5" />
-                          </button>
+                          <div className="flex items-center gap-1.5">
+                            <button onClick={() => setReceiptModal(p)} className="p-1.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer" title="View QR Receipt">
+                              <QrCode className="w-3.5 h-3.5" />
+                            </button>
+                            {(p.status === 'Failed' || p.status === 'Pending') && (
+                              <button
+                                onClick={() => retryFailedPayment(p.id)}
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded bg-indigo-600 text-white text-[10px] font-semibold hover:bg-indigo-700 cursor-pointer"
+                              >
+                                <RefreshCw className="w-3 h-3" /> Retry
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -291,8 +337,20 @@ export const PaymentsBillingModule: React.FC = () => {
                   <option key={z.id} value={z.id}>{z.name}</option>
                 ))}
               </select>
+              <label className="inline-flex items-center gap-1.5 text-xs text-slate-600">
+                <span>Surcharge %:</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={25}
+                  step={0.5}
+                  value={rollSurchargePct}
+                  onChange={(e) => setRollSurchargePct(Number(e.target.value))}
+                  className="w-16 border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-mono text-right bg-white"
+                />
+              </label>
               {policy.canPreviewDemand && (
-                <button onClick={() => runDemandRoll(rollZone)} className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 cursor-pointer">
+                <button onClick={() => runDemandRoll(rollZone, rollSurchargePct)} className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 cursor-pointer">
                   <Sparkles className="w-3.5 h-3.5" /> Preview Demand Roll
                 </button>
               )}
@@ -307,10 +365,12 @@ export const PaymentsBillingModule: React.FC = () => {
                   <StatusBadge label={b.status} tone={b.status === 'Approved & Published' ? 'emerald' : 'amber'} />
                 </div>
                 <div className="font-bold text-slate-900 text-sm">{b.financialYear} · {b.zoneScope}</div>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                   <div className="p-2 rounded bg-slate-50"><div className="text-[10px] text-slate-500">Holdings</div><div className="font-bold">{b.demandGeneratedCount}/{b.eligibleHoldings}</div></div>
                   <div className="p-2 rounded bg-slate-50"><div className="text-[10px] text-slate-500">Tax Demand</div><div className="font-bold">₹{b.totalTaxDemandLakhs}L</div></div>
                   <div className="p-2 rounded bg-slate-50"><div className="text-[10px] text-slate-500">SWM Merged</div><div className="font-bold">₹{b.swmMergedLakhs}L</div></div>
+                  <div className="p-2 rounded bg-slate-50"><div className="text-[10px] text-slate-500">Surcharge ({b.surchargeRatePct ?? 0}%)</div><div className="font-bold text-amber-700">₹{b.surchargeLakhs ?? 0}L</div></div>
+                  <div className="p-2 rounded bg-slate-50"><div className="text-[10px] text-slate-500">Notices (Mock)</div><div className="font-bold text-emerald-700">{b.noticesDispatched ?? 0}</div></div>
                 </div>
                 <div className="flex items-center justify-between text-[11px] text-slate-500">
                   <span>By {b.generatedBy}</span>
@@ -322,6 +382,97 @@ export const PaymentsBillingModule: React.FC = () => {
                 </div>
               </div>
             ))}
+          </div>
+
+          {/* Standalone Demand Revision & Adjustment Workflow */}
+          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="font-bold text-slate-900 text-sm">Demand Revision &amp; Adjustment Workflow (Audit-Logged)</h3>
+                <p className="text-slate-500">Submit arrear corrections, rebates, surcharge or assessment adjustments. Requires separate officer approval before modifying property dues.</p>
+              </div>
+              <StatusBadge label={`${demandRevisions.length} Requests`} tone="indigo" />
+            </div>
+
+            {policy.canPreviewDemand && (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setShowRevModal(true)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-700 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Request Demand Revision
+                </button>
+                <FormModal open={showRevModal} onClose={() => setShowRevModal(false)} title="Request Demand Revision / Adjustment" subtitle="Requires separate officer approval before changing property dues." maxWidth="lg">
+                  <div className="space-y-3 text-xs">
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div><label className="block font-semibold text-slate-700 mb-1">GMC-PID</label><input value={revPid} onChange={(e) => setRevPid(e.target.value)} className="w-full border border-slate-200 rounded-lg px-2.5 py-2 font-mono bg-white" /></div>
+                      <div><label className="block font-semibold text-slate-700 mb-1">Adjustment Type</label><select value={revType} onChange={(e) => setRevType(e.target.value as DemandRevisionRequest['adjustmentType'])} className="w-full border border-slate-200 rounded-lg px-2.5 py-2 bg-white"><option value="Arrear Correction">Arrear Correction</option><option value="Rebate / Waiver">Rebate / Waiver</option><option value="Surcharge / Penalty">Surcharge / Penalty</option><option value="Assessment Revision">Assessment Revision</option></select></div>
+                    </div>
+                    <div><label className="block font-semibold text-slate-700 mb-1">Delta Amount (₹, negative reduces due)</label><input type="number" value={revDelta} onChange={(e) => setRevDelta(Number(e.target.value))} className="w-full border border-slate-200 rounded-lg px-2.5 py-2 font-mono bg-white" /></div>
+                    <div><label className="block font-semibold text-slate-700 mb-1">Reason / Circular Reference</label><input value={revReason} onChange={(e) => setRevReason(e.target.value)} className="w-full border border-slate-200 rounded-lg px-2.5 py-2 bg-white" /></div>
+                    <div className="flex justify-end gap-2 pt-1">
+                      <button type="button" onClick={() => setShowRevModal(false)} className="px-3.5 py-2 rounded-lg border border-slate-300 text-slate-700 font-semibold cursor-pointer">Cancel</button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!revReason.trim()) return;
+                          requestDemandRevision({ gmcPid: revPid, adjustmentType: revType, deltaAmount: revDelta, reason: revReason.trim() });
+                          setShowRevModal(false);
+                        }}
+                        className="px-4 py-2 rounded-lg bg-indigo-600 text-white font-semibold cursor-pointer"
+                      >
+                        Submit Revision Request
+                      </button>
+                    </div>
+                  </div>
+                </FormModal>
+              </div>
+            )}
+
+            <div className="space-y-2">
+              {demandRevisions.map((r) => (
+                <div key={r.id} className="p-3.5 rounded-lg border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-mono font-bold text-indigo-700">{r.id}</span>
+                      <span className="font-mono text-slate-600">{r.gmcPid}</span>
+                      <StatusBadge label={r.adjustmentType} tone="slate" />
+                      <StatusBadge label={r.status} tone={r.status === 'Approved' ? 'emerald' : r.status === 'Rejected' ? 'rose' : 'amber'} />
+                    </div>
+                    <div className="font-semibold text-slate-900">
+                      {r.ownerName}: {formatINR(r.currentDue)} → <span className="text-indigo-700">{formatINR(r.revisedDue)}</span> ({r.deltaAmount >= 0 ? '+' : ''}{formatINR(r.deltaAmount)})
+                    </div>
+                    <div className="text-slate-500">Reason: {r.reason} · Requested by {r.requestedBy}</div>
+                    {r.reviewedBy && (
+                      <div className="text-emerald-700">Reviewed by {r.reviewedBy}: {r.reviewRemarks}</div>
+                    )}
+                  </div>
+                  {r.status === 'Pending Approval' && policy.canApproveDemand && (
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <input
+                        value={revRemarksMap[r.id] ?? ''}
+                        onChange={(e) => setRevRemarksMap({ ...revRemarksMap, [r.id]: e.target.value })}
+                        placeholder="Approval remarks..."
+                        className="border border-slate-200 rounded px-2 py-1 text-xs"
+                      />
+                      <button
+                        onClick={() => reviewDemandRevision(r.id, true, revRemarksMap[r.id] || 'Approved after verification')}
+                        className="px-2.5 py-1 rounded bg-emerald-600 text-white font-semibold cursor-pointer"
+                      >
+                        Approve &amp; Apply
+                      </button>
+                      <button
+                        onClick={() => reviewDemandRevision(r.id, false, revRemarksMap[r.id] || 'Rejected by approver')}
+                        className="px-2.5 py-1 rounded bg-rose-600 text-white font-semibold cursor-pointer"
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )}
@@ -398,37 +549,48 @@ export const PaymentsBillingModule: React.FC = () => {
       )}
 
       {tab === 'stubs' && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="space-y-4">
           {policy.canCreateStubDemand && (
-          <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3 text-xs">
-            <div className="flex items-center justify-between">
-              <h3 className="font-bold text-slate-900 text-sm flex items-center gap-1.5">
-                <Plus className="w-4 h-4 text-indigo-600" /> Create Demand (Stub)
-              </h3>
-              <StatusBadge label="Stub Module" tone="amber" />
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setShowStubModal(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" /> Create Stub Demand
+              </button>
+              <FormModal open={showStubModal} onClose={() => setShowStubModal(false)} title="Create Demand (Stub Module)" subtitle="For revenue heads without full SOW workflow spec." maxWidth="md">
+                <div className="space-y-3 text-xs">
+                  <select value={stubHead} onChange={(e) => setStubHead(e.target.value as StubDemandItem['head'])} className="w-full border border-slate-200 rounded-lg px-2.5 py-2 bg-white">
+                    <option value="SWM User Charge">SWM User Charge</option>
+                    <option value="Parking Fee">Parking Fee</option>
+                    <option value="Municipal Asset Rent">Municipal Asset Booking &amp; Rent</option>
+                    <option value="Telecom RoW">Telecom RoW</option>
+                    <option value="Building Charge">Building Charge</option>
+                  </select>
+                  <input value={stubPid} onChange={(e) => setStubPid(e.target.value)} placeholder="GMC-PID" className="w-full border border-slate-200 rounded-lg px-2.5 py-2 font-mono" />
+                  <input value={stubApplicant} onChange={(e) => setStubApplicant(e.target.value)} placeholder="Applicant Name" className="w-full border border-slate-200 rounded-lg px-2.5 py-2" />
+                  <input value={stubDesc} onChange={(e) => setStubDesc(e.target.value)} placeholder="Description" className="w-full border border-slate-200 rounded-lg px-2.5 py-2" />
+                  <input type="number" value={stubAmount} onChange={(e) => setStubAmount(Number(e.target.value))} className="w-full border border-slate-200 rounded-lg px-2.5 py-2" />
+                  <div className="flex justify-end gap-2 pt-1">
+                    <button type="button" onClick={() => setShowStubModal(false)} className="px-3.5 py-2 rounded-lg border border-slate-300 text-slate-700 font-semibold cursor-pointer">Cancel</button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        createStubDemand({ head: stubHead, gmcPid: stubPid, applicantName: stubApplicant, wardId: 'W-01', description: stubDesc, amount: stubAmount });
+                        setShowStubModal(false);
+                      }}
+                      className="px-4 py-2 rounded-lg bg-indigo-600 text-white font-semibold cursor-pointer"
+                    >
+                      Create Stub Demand
+                    </button>
+                  </div>
+                </div>
+              </FormModal>
             </div>
-            <p className="text-slate-500">Modules without full SOW spec support list, create demand, pay, and QR receipt only.</p>
-            <select value={stubHead} onChange={(e) => setStubHead(e.target.value as StubDemandItem['head'])} className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white">
-              <option value="SWM User Charge">SWM User Charge</option>
-              <option value="Parking Fee">Parking Fee</option>
-              <option value="Municipal Asset Rent">Municipal Asset Booking &amp; Rent</option>
-              <option value="Telecom RoW">Telecom RoW</option>
-              <option value="Building Charge">Building Charge</option>
-            </select>
-            <input value={stubPid} onChange={(e) => setStubPid(e.target.value)} placeholder="GMC-PID" className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 font-mono" />
-            <input value={stubApplicant} onChange={(e) => setStubApplicant(e.target.value)} placeholder="Applicant Name" className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5" />
-            <input value={stubDesc} onChange={(e) => setStubDesc(e.target.value)} placeholder="Description" className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5" />
-            <input type="number" value={stubAmount} onChange={(e) => setStubAmount(Number(e.target.value))} className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5" />
-            <button
-              onClick={() => createStubDemand({ head: stubHead, gmcPid: stubPid, applicantName: stubApplicant, wardId: 'W-01', description: stubDesc, amount: stubAmount })}
-              className="w-full py-2 rounded-lg bg-indigo-600 text-white font-semibold cursor-pointer"
-            >
-              Create Stub Demand
-            </button>
-          </div>
           )}
 
-          <div className={`${policy.canCreateStubDemand ? 'lg:col-span-2' : 'lg:col-span-3'} space-y-2.5`}>
+          <div className="space-y-2.5">
             {stubDemands.map((s) => (
               <div key={s.id} className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div>
@@ -472,15 +634,24 @@ export const PaymentsBillingModule: React.FC = () => {
                 <div className="text-lg font-bold text-emerald-700">{formatINR(receiptModal.amount)}</div>
                 <div className="font-semibold text-slate-900">{receiptModal.payerName}</div>
                 <div className="text-slate-600">{receiptModal.revenueHead} · {receiptModal.gateway}</div>
-                <button
-                  onClick={() => {
-                    setReceiptModal(null);
-                    navigate(`/verify/${receiptModal.receiptNo}`);
-                  }}
-                  className="text-indigo-600 font-semibold hover:underline cursor-pointer"
-                >
-                  Open Public Verify Page →
-                </button>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <button
+                    onClick={() => {
+                      setReceiptModal(null);
+                      navigate(`/verify/${receiptModal.receiptNo}`);
+                    }}
+                    className="text-indigo-600 font-semibold hover:underline cursor-pointer"
+                  >
+                    Open Public Verify Page →
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="text-slate-700 font-semibold hover:underline cursor-pointer"
+                  >
+                    Print / Save PDF
+                  </button>
+                </div>
               </div>
             </div>
           </div>

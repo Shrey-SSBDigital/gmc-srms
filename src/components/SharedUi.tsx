@@ -15,11 +15,7 @@ export function getZoneName(zoneId: string): string {
   return z ? z.name : zoneId;
 }
 
-export const DemoValueBadge: React.FC<{ label?: string }> = ({ label = 'Demo value' }) => (
-  <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
-    {label}
-  </span>
-);
+export const DemoValueBadge: React.FC<{ label?: string }> = () => null;
 
 export const StatusBadge: React.FC<{
   label: string;

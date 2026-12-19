@@ -549,8 +549,29 @@ export interface DemandRollBatch {
   totalTaxDemandLakhs: number;
   swmMergedLakhs: number;
   rebatesAppliedLakhs: number;
+  surchargeRatePct?: number;
+  surchargeLakhs?: number;
+  noticesDispatched?: number;
   status: 'Draft (Awaiting Approval)' | 'Approved & Published';
   generatedAt: string;
   generatedBy: string;
   approvedBy?: string;
+}
+
+export interface DemandRevisionRequest {
+  id: string;
+  gmcPid: string;
+  ownerName: string;
+  wardId: string;
+  currentDue: number;
+  adjustmentType: 'Rebate / Waiver' | 'Arrear Correction' | 'Surcharge / Penalty' | 'Assessment Revision';
+  deltaAmount: number;
+  revisedDue: number;
+  reason: string;
+  status: 'Pending Approval' | 'Approved' | 'Rejected';
+  requestedBy: string;
+  requestedAt: string;
+  reviewedBy?: string;
+  reviewedAt?: string;
+  reviewRemarks?: string;
 }

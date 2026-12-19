@@ -4,6 +4,7 @@ import {
   AuditLogEntry,
   BankScrollEntry,
   CallCentreTicket,
+  DemandRevisionRequest,
   DemandRollBatch,
   DocumentItem,
   FieldRouteAssignment,
@@ -33,6 +34,7 @@ import {
   INITIAL_BANK_SCROLL,
   INITIAL_CALL_CENTRE,
   INITIAL_DEMAND_BATCHES,
+  INITIAL_DEMAND_REVISIONS,
   INITIAL_FIELD_ROUTES,
   INITIAL_GIS_TASKS,
   INITIAL_HOLDING_APPS,
@@ -67,7 +69,7 @@ import {
 import { getAvailableTransitions, getNextSlaDeadline, getStageMeta } from '../engine/workflowEngine';
 import { TRANSLATIONS } from '../i18n/translations';
 
-const STORAGE_KEY = 'gmc_srms_demo_v3';
+const STORAGE_KEY = 'gmc_srms_data_v6';
 
 interface PersistedState {
   personaId: string | null;
@@ -93,6 +95,7 @@ interface PersistedState {
   masterData: MasterDataVersion[];
   knowledgeBase: KnowledgeItem[];
   demandBatches: DemandRollBatch[];
+  demandRevisions: DemandRevisionRequest[];
   auditLogs: AuditLogEntry[];
 }
 
@@ -122,6 +125,7 @@ function buildInitialState(): PersistedState {
     masterData: INITIAL_MASTER_DATA,
     knowledgeBase: INITIAL_KNOWLEDGE_BASE,
     demandBatches: INITIAL_DEMAND_BATCHES,
+    demandRevisions: INITIAL_DEMAND_REVISIONS,
     auditLogs: INITIAL_AUDIT_LOGS,
   };
 }
@@ -132,7 +136,10 @@ function loadInitialState(): PersistedState {
     if (!raw) return buildInitialState();
     const parsed = JSON.parse(raw) as PersistedState;
     if (!parsed.properties?.length || !parsed.workflows?.length) return buildInitialState();
-    return parsed;
+    return {
+      ...parsed,
+      demandRevisions: parsed.demandRevisions ?? INITIAL_DEMAND_REVISIONS,
+    };
   } catch {
     return buildInitialState();
   }
@@ -156,6 +163,7 @@ interface SrmsContextValue extends PersistedState {
   cancelMfa: () => void;
   switchPersonaDirect: (personaId: string) => void;
   logout: () => void;
+  resetTesterDemoData: () => void;
   resetDemoData: () => void;
 
   // Core Workflows & Actions
@@ -170,6 +178,9 @@ interface SrmsContextValue extends PersistedState {
     builtUpAreaSqFt: number;
     floors: number;
     buildingAgeYears: number;
+    existingGmcPid?: string;
+    occupancy?: 'Self-occupied' | 'Rented' | 'Mixed';
+    uploadedDocNames?: string[];
   }) => HoldingApplication;
   transitionHoldingApp: (appId: string, toStage: string, action: WorkflowAction, remarks: string) => void;
   rollbackHoldingApp: (appId: string, remarks: string) => void;
@@ -191,6 +202,7 @@ interface SrmsContextValue extends PersistedState {
   transitionMutationCase: (caseId: string, toStage: string, action: WorkflowAction, remarks: string) => void;
   rollbackMutationCase: (caseId: string, remarks: string) => void;
   mergeDuplicateProperty: (duplicatePid: string, targetPid: string) => void;
+  addSubPropertyUnit: (parentPid: string, input: { unitLabel: string; floor: string; usage: 'residential' | 'commercial' | 'industrial'; areaSqFt: number; ownerName: string }) => void;
   payTaxOrFee: (input: {
     gmcPid: string;
     amount: number;
@@ -199,8 +211,16 @@ interface SrmsContextValue extends PersistedState {
     payerName?: string;
     simulateOutcome?: 'Success' | 'Failed' | 'Pending';
   }) => PaymentTransaction;
-  runDemandRoll: (zoneScope: string) => DemandRollBatch;
+  retryFailedPayment: (paymentId: string) => PaymentTransaction | null;
+  runDemandRoll: (zoneScope: string, surchargeRatePct?: number) => DemandRollBatch;
   approveDemandRoll: (batchId: string) => void;
+  requestDemandRevision: (input: {
+    gmcPid: string;
+    adjustmentType: DemandRevisionRequest['adjustmentType'];
+    deltaAmount: number;
+    reason: string;
+  }) => DemandRevisionRequest | null;
+  reviewDemandRevision: (revisionId: string, approve: boolean, remarks: string) => void;
   reconcileScrollItem: (scrollId: string, action: 'match' | 'adjust' | 'refund', remarks: string) => void;
   issueLegalNotice: (input: {
     gmcPid: string;
@@ -426,17 +446,64 @@ export const SrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setState((prev) => ({ ...prev, personaId: null, mfaVerifiedSession: false }));
   };
 
+  const resetTesterDemoData = () => {
+    const fresh = buildInitialState();
+    const isCitizenTester = (val?: string) => (val ?? '').toLowerCase().includes('vikram talukdar');
+    const isBusinessTester = (val?: string) => {
+      const s = (val ?? '').toLowerCase();
+      return s.includes('rohan das') || s.includes('brahmaputra mart');
+    };
+    const isTesterPid = (pid?: string) => pid === 'GMC-EVZ-W04-0016';
+
+    setState((prev) => ({
+      ...prev,
+      properties: [
+        ...prev.properties.filter((p) => !isCitizenTester(p.ownerName) && !isTesterPid(p.gmcPid)),
+        ...fresh.properties.filter((p) => isCitizenTester(p.ownerName) || isTesterPid(p.gmcPid)),
+      ],
+      holdingApps: prev.holdingApps.filter((a) => !isCitizenTester(a.applicantName)),
+      mutations: prev.mutations.filter((m) => !isCitizenTester(m.previousOwner) && !isCitizenTester(m.newOwner)),
+      notices: [
+        ...prev.notices.filter((n) => !isCitizenTester(n.ownerName) && !isTesterPid(n.gmcPid)),
+        ...fresh.notices.filter((n) => isCitizenTester(n.ownerName) || isTesterPid(n.gmcPid)),
+      ],
+      tradeLicences: [
+        ...prev.tradeLicences.filter((t) => !isBusinessTester(t.ownerName) && !isBusinessTester(t.businessName) && t.tlNo !== 'UNLIC-SHOP-001'),
+        ...fresh.tradeLicences.filter((t) => isBusinessTester(t.ownerName) || isBusinessTester(t.businessName) || t.tlNo === 'UNLIC-SHOP-001'),
+      ],
+      penalties: prev.penalties.filter((p) => !isBusinessTester(p.ownerName) && !isBusinessTester(p.establishmentName)),
+      hoardings: prev.hoardings.filter((h) => !isBusinessTester(h.agencyName)),
+      grievances: prev.grievances.filter((g) => !isCitizenTester(g.citizenName) && !isBusinessTester(g.citizenName) && !isTesterPid(g.gmcPid)),
+      payments: prev.payments.filter((p) => !isCitizenTester(p.payerName) && !isBusinessTester(p.payerName) && !isTesterPid(p.gmcPid)),
+      auditLogs: appendAudit(prev.auditLogs, {
+        entityType: 'MASTER_DATA',
+        entityId: 'DEMO-TESTERS-RESET',
+        actorId: persona?.id ?? 'system',
+        actorName: persona?.name ?? 'System',
+        actorRole: persona?.roleLabel ?? 'User',
+        action: 'RESET_TESTER_USERS',
+        remarks: 'Reset only Demo Tester Citizen (Vikram Talukdar) & Business (Rohan Das / Brahmaputra Mart); static reference data preserved.',
+      }),
+    }));
+    showToast('Reset Vikram Talukdar (Citizen) & Rohan Das (Business) records.');
+  };
+
   const resetDemoData = () => {
     localStorage.removeItem(STORAGE_KEY);
     setState(buildInitialState());
-    showToast('Demo data reset to clean initial seed state.');
+    showToast('Data reset to initial seed state.');
   };
 
   const scopedProperties = useMemo(() => {
     if (!persona) return state.properties;
     if (['city', 'system', 'domain', 'queue'].includes(persona.scope)) return state.properties;
     if (persona.scope === 'self') {
-      return state.properties.filter((p) => p.ownerName === persona.name || p.wardId === 'W-01').slice(0, 20);
+      const targetName = persona.name.toLowerCase();
+      return state.properties.filter(
+        (p) =>
+          p.ownerName.toLowerCase() === targetName ||
+          (p.subProperties ?? []).some((sp) => sp.ownerName.toLowerCase() === targetName)
+      );
     }
     if ((persona.scope === 'zone' || persona.scope === 'circle') && persona.zoneId) {
       return state.properties.filter((p) => p.zoneId === persona.zoneId);
@@ -499,32 +566,46 @@ export const SrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       assignedOfficer: 'Pallavi Bezbaruah',
       slaDeadline: getNextSlaDeadline(nextMeta),
       escalated: false,
-      documents: [
-        {
-          id: `DOC-${Date.now()}-1`,
-          name: 'Ownership_Deed.pdf',
-          docType: 'Ownership Deed',
-          tags: ['holding', ward.id],
-          linkedEntityId: appId,
-          uploadedBy: input.applicantName,
-          uploadedAt: new Date().toISOString(),
-          retentionYears: 30,
-          status: 'Pending',
-          qrVerifyCode: `DOCQR-${appId}-1`,
-        },
-        {
-          id: `DOC-${Date.now()}-2`,
-          name: 'Site_Photo.jpg',
-          docType: 'Property Photo',
-          tags: ['holding', 'photo'],
-          linkedEntityId: appId,
-          uploadedBy: input.applicantName,
-          uploadedAt: new Date().toISOString(),
-          retentionYears: 10,
-          status: 'Pending',
-          qrVerifyCode: `DOCQR-${appId}-2`,
-        },
-      ],
+      documents:
+        input.uploadedDocNames && input.uploadedDocNames.length > 0
+          ? input.uploadedDocNames.map((name, i) => ({
+              id: `DOC-${Date.now()}-${i + 1}`,
+              name,
+              docType: i === 0 ? 'Ownership Deed' : 'Supporting Document',
+              tags: ['holding', ward.id],
+              linkedEntityId: appId,
+              uploadedBy: input.applicantName,
+              uploadedAt: new Date().toISOString(),
+              retentionYears: 30,
+              status: 'Pending' as const,
+              qrVerifyCode: `DOCQR-${appId}-${i + 1}`,
+            }))
+          : [
+              {
+                id: `DOC-${Date.now()}-1`,
+                name: 'Ownership_Deed.pdf',
+                docType: 'Ownership Deed',
+                tags: ['holding', ward.id],
+                linkedEntityId: appId,
+                uploadedBy: input.applicantName,
+                uploadedAt: new Date().toISOString(),
+                retentionYears: 30,
+                status: 'Pending',
+                qrVerifyCode: `DOCQR-${appId}-1`,
+              },
+              {
+                id: `DOC-${Date.now()}-2`,
+                name: 'Site_Photo.jpg',
+                docType: 'Property Photo',
+                tags: ['holding', 'photo'],
+                linkedEntityId: appId,
+                uploadedBy: input.applicantName,
+                uploadedAt: new Date().toISOString(),
+                retentionYears: 10,
+                status: 'Pending',
+                qrVerifyCode: `DOCQR-${appId}-2`,
+              },
+            ],
       createdAt: new Date().toISOString(),
       stageHistory: [
         {
@@ -532,7 +613,7 @@ export const SrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
           action: 'forward',
           by: `${persona?.name ?? input.applicantName}`,
           at: new Date().toISOString(),
-          remarks: `Submitted with ARV ₹${calc.annualArv.toLocaleString()} (Tax ₹${calc.annualTax.toLocaleString()}/yr)`,
+          remarks: `Submitted with ARV ₹${calc.annualArv.toLocaleString()} (Tax ₹${calc.annualTax.toLocaleString()}/yr)${input.existingGmcPid ? ` · Ref PID: ${input.existingGmcPid}` : ''}${input.occupancy ? ` · ${input.occupancy}` : ''}`,
         },
       ],
     };
@@ -924,6 +1005,49 @@ export const SrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     showToast(`De-duplicated ${duplicatePid} into ${targetPid}`);
   };
 
+  const addSubPropertyUnit: SrmsContextValue['addSubPropertyUnit'] = (parentPid, input) => {
+    const parent = state.properties.find((p) => p.gmcPid === parentPid);
+    if (!parent) return;
+    const nextIdx = (parent.subProperties?.length ?? 0) + 1;
+    const calc = calculateArvAndTax({
+      builtUpAreaSqFt: input.areaSqFt,
+      usageType: input.usage,
+      constructionType: parent.constructionType,
+      roadCategory: parent.roadCategory,
+      buildingAgeYears: parent.buildingAgeYears,
+    });
+    const newUnit = {
+      id: `SUB-${parentPid}-${nextIdx}`,
+      gmcPid: `${parentPid}-U${String(nextIdx).padStart(2, '0')}`,
+      unitLabel: input.unitLabel.trim(),
+      floor: input.floor.trim() || '1st Floor',
+      usage: input.usage,
+      areaSqFt: input.areaSqFt,
+      ownerName: input.ownerName.trim() || parent.ownerName,
+      annualTax: calc.annualTax,
+    };
+    setState((prev) => ({
+      ...prev,
+      properties: prev.properties.map((p) =>
+        p.gmcPid === parentPid
+          ? { ...p, isApartmentParent: true, subProperties: [...(p.subProperties ?? []), newUnit] }
+          : p
+      ),
+      auditLogs: appendAudit(prev.auditLogs, {
+        entityType: 'MASTER_DATA',
+        entityId: newUnit.gmcPid,
+        actorId: persona?.id ?? '',
+        actorName: persona?.name ?? '',
+        actorRole: persona?.roleLabel ?? '',
+        action: 'ADD_SUB_HOLDING',
+        beforeState: `${parent.subProperties?.length ?? 0} sub-units`,
+        afterState: `${newUnit.gmcPid} (${newUnit.unitLabel}, ₹${newUnit.annualTax}/yr)`,
+        remarks: `Registered flat/sub-holding under ${parentPid} for ${newUnit.ownerName}`,
+      }),
+    }));
+    showToast(`Registered sub-holding ${newUnit.gmcPid} (₹${newUnit.annualTax.toLocaleString()}/yr).`);
+  };
+
   const payTaxOrFee: SrmsContextValue['payTaxOrFee'] = ({ gmcPid, amount, gateway, head, payerName, simulateOutcome }) => {
     const prop = state.properties.find((p) => p.gmcPid === gmcPid);
     const gw = PaymentGatewayAdapter.initiatePayment({ amount, gateway, gmcPid, head, simulateOutcome });
@@ -1008,12 +1132,45 @@ export const SrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return txn;
   };
 
-  const runDemandRoll: SrmsContextValue['runDemandRoll'] = (zoneScope) => {
+  const retryFailedPayment: SrmsContextValue['retryFailedPayment'] = (paymentId) => {
+    const failed = state.payments.find((p) => p.id === paymentId);
+    if (!failed) return null;
+    const retryTxn = payTaxOrFee({
+      gmcPid: failed.gmcPid,
+      amount: failed.amount,
+      gateway: failed.gateway,
+      head: failed.revenueHead,
+      payerName: failed.payerName,
+      simulateOutcome: 'Success',
+    });
+    setState((prev) => ({
+      ...prev,
+      payments: prev.payments.map((p) =>
+        p.id === paymentId ? { ...p, reconciliationStatus: 'Adjusted' } : p
+      ),
+      auditLogs: appendAudit(prev.auditLogs, {
+        entityType: 'PAYMENT',
+        entityId: paymentId,
+        actorId: persona?.id ?? '',
+        actorName: persona?.name ?? '',
+        actorRole: persona?.roleLabel ?? '',
+        action: 'PAYMENT_RETRY_SUCCESS',
+        beforeState: failed.status,
+        afterState: `Retried -> ${retryTxn.receiptNo} (Pending Bank Scroll)`,
+        remarks: `Retried ${failed.status.toLowerCase()} txn ${paymentId}; queued in Bank Scroll for Finance match`,
+      }),
+    }));
+    showToast(`Retried ${paymentId} → Receipt ${retryTxn.receiptNo} queued for Finance match.`);
+    return retryTxn;
+  };
+
+  const runDemandRoll: SrmsContextValue['runDemandRoll'] = (zoneScope, surchargeRatePct = 0) => {
     const targetProps = zoneScope === 'All Zones' ? state.properties : state.properties.filter((p) => p.zoneId === zoneScope);
     const verified = targetProps.filter((p) => p.holdingNo !== null);
     const totalTax = verified.reduce((acc, p) => acc + p.annualTax, 0);
     const swm = verified.reduce((acc, p) => acc + p.swmCharge, 0);
     const rebates = verified.filter((p) => p.rebateEligible).reduce((acc, p) => acc + p.annualTax * 0.05, 0);
+    const surcharge = totalTax * (Math.max(0, surchargeRatePct) / 100);
 
     const batch: DemandRollBatch = {
       id: `ROLL-${Date.now().toString().slice(-6)}`,
@@ -1024,6 +1181,9 @@ export const SrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       totalTaxDemandLakhs: Number((totalTax / 100000).toFixed(2)),
       swmMergedLakhs: Number((swm / 100000).toFixed(2)),
       rebatesAppliedLakhs: Number((rebates / 100000).toFixed(2)),
+      surchargeRatePct: Math.max(0, surchargeRatePct),
+      surchargeLakhs: Number((surcharge / 100000).toFixed(2)),
+      noticesDispatched: 0,
       status: 'Draft (Awaiting Approval)',
       generatedAt: new Date().toLocaleString(),
       generatedBy: `${persona?.name ?? 'Revenue Officer'}`,
@@ -1039,8 +1199,8 @@ export const SrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         actorRole: persona?.roleLabel ?? '',
         action: 'PREVIEW_DEMAND_ROLL',
         beforeState: 'None',
-        afterState: 'Draft (Awaiting Approval)',
-        remarks: `Prepared demand roll for ${batch.demandGeneratedCount} verified holdings`,
+        afterState: `Draft (Surcharge ${batch.surchargeRatePct}%)`,
+        remarks: `Prepared demand roll for ${batch.demandGeneratedCount} verified holdings (SWM ₹${batch.swmMergedLakhs}L, Rebate ₹${batch.rebatesAppliedLakhs}L, Surcharge ₹${batch.surchargeLakhs}L)`,
       }),
     }));
     showToast(`Demand Roll ${batch.id} generated in Draft (requires Officer Approval).`);
@@ -1048,10 +1208,20 @@ export const SrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const approveDemandRoll: SrmsContextValue['approveDemandRoll'] = (batchId) => {
+    const targetBatch = state.demandBatches.find((b) => b.id === batchId);
+    const dispatchedCount = targetBatch?.demandGeneratedCount ?? 0;
+
     setState((prev) => ({
       ...prev,
       demandBatches: prev.demandBatches.map((b) =>
-        b.id === batchId ? { ...b, status: 'Approved & Published', approvedBy: persona?.name ?? 'Revenue Officer' } : b
+        b.id === batchId
+          ? {
+              ...b,
+              status: 'Approved & Published',
+              approvedBy: persona?.name ?? 'Revenue Officer',
+              noticesDispatched: b.demandGeneratedCount,
+            }
+          : b
       ),
       auditLogs: appendAudit(prev.auditLogs, {
         entityType: 'PAYMENT',
@@ -1061,11 +1231,91 @@ export const SrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         actorRole: persona?.roleLabel ?? '',
         action: 'APPROVE_DEMAND_ROLL',
         beforeState: 'Draft',
-        afterState: 'Approved & Published',
-        remarks: `Officer approved bulk bills & notices for ${batchId}`,
+        afterState: `Approved & Published (${dispatchedCount} notices)`,
+        remarks: `Officer approved bulk bills & dispatched SMS/Email/WhatsApp reminders for ${batchId}`,
       }),
     }));
-    showToast(`Demand Roll ${batchId} approved & bulk notices queued.`);
+
+    pushNotif(
+      ['SMS', 'Email', 'WhatsApp'],
+      `${dispatchedCount} verified holdings (${targetBatch?.zoneScope ?? 'All Zones'})`,
+      `FY 2026-27 demand notice issued for batch ${batchId}. Pay online via GMC Portal or WhatsApp.`
+    );
+    showToast(`Demand Roll ${batchId} approved & ${dispatchedCount} SMS/Email/WhatsApp notices dispatched (Mock).`);
+  };
+
+  const requestDemandRevision: SrmsContextValue['requestDemandRevision'] = (input) => {
+    const prop = state.properties.find((p) => p.gmcPid.toLowerCase() === input.gmcPid.trim().toLowerCase());
+    if (!prop) {
+      showToast(`Property ${input.gmcPid} not found for demand revision.`);
+      return null;
+    }
+    const revisedDue = Math.max(0, prop.currentDue + input.deltaAmount);
+    const rev: DemandRevisionRequest = {
+      id: `REV-2026-${Math.floor(200 + Math.random() * 799)}`,
+      gmcPid: prop.gmcPid,
+      ownerName: prop.ownerName,
+      wardId: prop.wardId,
+      currentDue: prop.currentDue,
+      adjustmentType: input.adjustmentType,
+      deltaAmount: input.deltaAmount,
+      revisedDue,
+      reason: input.reason,
+      status: 'Pending Approval',
+      requestedBy: `${persona?.name ?? 'Revenue Officer'} (${persona?.roleLabel ?? ''})`,
+      requestedAt: new Date().toLocaleString(),
+    };
+    setState((prev) => ({
+      ...prev,
+      demandRevisions: [rev, ...prev.demandRevisions],
+      auditLogs: appendAudit(prev.auditLogs, {
+        entityType: 'PAYMENT',
+        entityId: rev.id,
+        actorId: persona?.id ?? '',
+        actorName: persona?.name ?? '',
+        actorRole: persona?.roleLabel ?? '',
+        action: 'REQUEST_DEMAND_REVISION',
+        beforeState: `₹${prop.currentDue}`,
+        afterState: `Pending Approval → ₹${revisedDue}`,
+        remarks: `${input.adjustmentType} (${input.deltaAmount >= 0 ? '+' : ''}₹${input.deltaAmount}): ${input.reason}`,
+      }),
+    }));
+    showToast(`Demand revision ${rev.id} submitted for officer approval.`);
+    return rev;
+  };
+
+  const reviewDemandRevision: SrmsContextValue['reviewDemandRevision'] = (revisionId, approve, remarks) => {
+    const rev = state.demandRevisions.find((r) => r.id === revisionId);
+    if (!rev || rev.status !== 'Pending Approval') return;
+    setState((prev) => ({
+      ...prev,
+      demandRevisions: prev.demandRevisions.map((r) =>
+        r.id === revisionId
+          ? {
+              ...r,
+              status: approve ? 'Approved' : 'Rejected',
+              reviewedBy: `${persona?.name ?? 'Approver'} (${persona?.roleLabel ?? ''})`,
+              reviewedAt: new Date().toLocaleString(),
+              reviewRemarks: remarks,
+            }
+          : r
+      ),
+      properties: approve
+        ? prev.properties.map((p) => (p.gmcPid === rev.gmcPid ? { ...p, currentDue: rev.revisedDue } : p))
+        : prev.properties,
+      auditLogs: appendAudit(prev.auditLogs, {
+        entityType: 'PAYMENT',
+        entityId: rev.id,
+        actorId: persona?.id ?? '',
+        actorName: persona?.name ?? '',
+        actorRole: persona?.roleLabel ?? '',
+        action: approve ? 'APPROVE_DEMAND_REVISION' : 'REJECT_DEMAND_REVISION',
+        beforeState: `₹${rev.currentDue}`,
+        afterState: approve ? `₹${rev.revisedDue} (Applied)` : `₹${rev.currentDue} (Unchanged)`,
+        remarks: remarks || (approve ? 'Approved revision' : 'Rejected revision'),
+      }),
+    }));
+    showToast(`Demand revision ${rev.id} ${approve ? 'approved & applied to property due' : 'rejected'}.`);
   };
 
   const reconcileScrollItem: SrmsContextValue['reconcileScrollItem'] = (scrollId, action, remarks) => {
@@ -2087,6 +2337,7 @@ export const SrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         cancelMfa,
         switchPersonaDirect,
         logout,
+        resetTesterDemoData,
         resetDemoData,
         submitHoldingApplication,
         transitionHoldingApp,
@@ -2096,9 +2347,13 @@ export const SrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         transitionMutationCase,
         rollbackMutationCase,
         mergeDuplicateProperty,
+        addSubPropertyUnit,
         payTaxOrFee,
+        retryFailedPayment,
         runDemandRoll,
         approveDemandRoll,
+        requestDemandRevision,
+        reviewDemandRevision,
         reconcileScrollItem,
         issueLegalNotice,
         updateLegalNotice,

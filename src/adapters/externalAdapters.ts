@@ -142,10 +142,16 @@ export function calculateArvAndTax(
     kutcha: 0.6,
   };
   const ageFactor = params.buildingAgeYears < 10 ? 1.0 : params.buildingAgeYears <= 25 ? 0.9 : 0.8;
-  const monthlyRate = rateMap[params.roadCategory];
+  const roadARule = arvMaster?.rules.find((r) => r.key === 'ROAD_A_RATE');
+  const parsedRoadA = roadARule ? parseFloat(roadARule.value.replace(/[^0-9.]/g, '')) : NaN;
+  const effectiveRateMap: Record<Property['roadCategory'], number> = {
+    ...rateMap,
+    A: !Number.isNaN(parsedRoadA) && parsedRoadA > 0 ? parsedRoadA : rateMap.A,
+  };
+  const monthlyRate = effectiveRateMap[params.roadCategory];
   const usageFactor = usageMap[params.usageType];
   const constructionFactor = constMap[params.constructionType];
-  const versionBump = arvMaster ? 1 + (arvMaster.version - 1) * 0.05 : 1;
+  const versionBump = !roadARule && arvMaster ? 1 + (arvMaster.version - 1) * 0.05 : 1;
 
   const annualArv = Math.round(
     params.builtUpAreaSqFt * monthlyRate * 12 * usageFactor * constructionFactor * ageFactor * versionBump
