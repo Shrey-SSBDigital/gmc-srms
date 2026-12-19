@@ -29,7 +29,7 @@ export const RolesInfoPage: React.FC = () => {
               <UserCheck className="w-6 h-6 text-indigo-600" /> All 19 GMC-SRMS Roles, Responsibilities &amp; Data Scope
             </h1>
             <p className="text-xs text-slate-600 mt-1">
-              Strict separation of concern: each role sees only its permitted modules, ward/zone scope, and PII level.
+              Each role sees only its permitted modules, ward/zone scope, and PII level.
             </p>
           </div>
           <Link
@@ -132,7 +132,7 @@ export const RolesInfoPage: React.FC = () => {
             <ul className="space-y-1 text-slate-600 list-disc pl-4">
               <li>Human officer approves every assessment, penalty, or enforcement action; AI/analytics only recommend.</li>
               <li>Every create, update, approval, rollback, and API exchange writes an immutable audit entry.</li>
-              <li>Strict separation of concern: RBAC scoped by role, department, zone, and ward; PII masked where restricted.</li>
+              <li>RBAC scoped by role, department, zone, and ward; PII masked where restricted.</li>
               <li>Master data is versioned, effective-dated, and approved before use.</li>
               <li>History is never overwritten (effective-dated ownership &amp; rates).</li>
               <li>Shared services reused across all modules — zero duplicate property/citizen records.</li>

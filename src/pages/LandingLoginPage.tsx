@@ -482,7 +482,7 @@ export const LandingLoginPage: React.FC = () => {
         <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
           <span className="inline-flex items-center gap-1.5">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-            Guwahati Municipal Corporation · Strict RBAC Separation across 19 Roles
+            Guwahati Municipal Corporation · Role-Based Access across 19 Roles
           </span>
           <span className="text-slate-500">Smart Revenue Management System</span>
         </div>
