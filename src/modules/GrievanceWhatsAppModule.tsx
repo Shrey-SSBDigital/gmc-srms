@@ -260,7 +260,7 @@ export const GrievanceWhatsAppModule: React.FC = () => {
             >
               <Plus className="w-4 h-4" /> {t.raiseGrievanceBtn}
             </button>
-            <FormModal open={showGrvModal} onClose={() => setShowGrvModal(false)} title={t.raiseGrievanceBtn} subtitle="Auto-routes by category with a 7-day SLA timer." maxWidth="lg">
+            <FormModal open={showGrvModal} onClose={() => setShowGrvModal(false)} title={t.raiseGrievanceBtn} subtitle="Auto-routes by category with a 7-day SLA timer." maxWidth="2xl">
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -381,7 +381,7 @@ export const GrievanceWhatsAppModule: React.FC = () => {
               >
                 <Plus className="w-4 h-4" /> Create Call Centre Ticket
               </button>
-              <FormModal open={showCcModal} onClose={() => setShowCcModal(false)} title="Create Call Centre Ticket & Auto-Route SLA" subtitle="Creates both a Call Centre interaction & a routed Grievance." maxWidth="lg">
+              <FormModal open={showCcModal} onClose={() => setShowCcModal(false)} title="Create Call Centre Ticket & Auto-Route SLA" subtitle="Creates both a Call Centre interaction & a routed Grievance." maxWidth="2xl">
                 <div className="space-y-3 text-xs">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div><label className="block font-semibold text-slate-700 mb-1">Caller Name</label><input value={ccForm.callerName} onChange={(e) => setCcForm({ ...ccForm, callerName: e.target.value })} className="w-full border border-slate-200 rounded-lg px-2.5 py-2" /></div>

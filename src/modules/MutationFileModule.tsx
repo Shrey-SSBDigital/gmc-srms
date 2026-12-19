@@ -201,7 +201,7 @@ export const MutationFileModule: React.FC = () => {
             onClose={() => setShowNew(false)}
             title="Apply Ownership Mutation (Auto-Prefill by GMC-PID)"
             subtitle="Mutation application pre-filled by GMC-PID; ₹500 fee paid on submission."
-            maxWidth="2xl"
+            maxWidth="4xl"
           >
             <form onSubmit={handleCreate} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">

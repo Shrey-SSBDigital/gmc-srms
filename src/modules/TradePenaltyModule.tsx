@@ -232,7 +232,7 @@ export const TradePenaltyModule: React.FC = () => {
                 onClose={() => setShowTlModal(false)}
                 title="Apply for Trade Licence with Fee"
                 subtitle="Application submits directly to Inspection queue."
-                maxWidth="2xl"
+                maxWidth="4xl"
               >
                 <form onSubmit={handleApplyTradeLicence} className="space-y-3 text-xs">
                   <div className="flex justify-end">
@@ -534,7 +534,7 @@ export const TradePenaltyModule: React.FC = () => {
                 <button type="button" onClick={() => setShowHoardingModal(true)} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
                   <Plus className="w-4 h-4" /> Apply Hoarding Licence
                 </button>
-                <FormModal open={showHoardingModal} onClose={() => setShowHoardingModal(false)} title="Apply Hoarding / Advertisement Licence" subtitle="Submits for Revenue Inspector site check & Hoarding Cell approval." maxWidth="lg">
+                <FormModal open={showHoardingModal} onClose={() => setShowHoardingModal(false)} title="Apply Hoarding / Advertisement Licence" subtitle="Submits for Revenue Inspector site check & Hoarding Cell approval." maxWidth="2xl">
                   <div className="space-y-3 text-xs">
                     <div className="grid grid-cols-2 gap-2.5">
                       <div><label className="block font-semibold text-slate-700 mb-1">Agency Name</label><input value={hAgency} onChange={(e) => setHAgency(e.target.value)} className="w-full border border-slate-200 rounded-lg px-2.5 py-2" /></div>

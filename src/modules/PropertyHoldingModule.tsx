@@ -356,7 +356,7 @@ export const PropertyHoldingModule: React.FC = () => {
                       onClose={() => setShowAddFlat(false)}
                       title={`Register Flat / Sub-Holding (${selectedProp.gmcPid})`}
                       subtitle="Creates a permanent child GMC-PID and auto-calculates annual tax."
-                      maxWidth="lg"
+                      maxWidth="xl"
                     >
                       <div className="space-y-3 text-xs">
                         <div className="grid grid-cols-2 gap-2.5">
@@ -433,7 +433,7 @@ export const PropertyHoldingModule: React.FC = () => {
             onClose={() => setShowNewForm(false)}
             title="W1 · Apply for New Holding Number"
             subtitle="Pre-filled property declaration with live ARV self-assessment preview."
-            maxWidth="2xl"
+            maxWidth="4xl"
           >
             <form onSubmit={handleSubmitHolding} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">

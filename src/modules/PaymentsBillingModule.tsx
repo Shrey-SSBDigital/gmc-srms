@@ -403,7 +403,7 @@ export const PaymentsBillingModule: React.FC = () => {
                 >
                   <Plus className="w-3.5 h-3.5" /> Request Demand Revision
                 </button>
-                <FormModal open={showRevModal} onClose={() => setShowRevModal(false)} title="Request Demand Revision / Adjustment" subtitle="Requires separate officer approval before changing property dues." maxWidth="lg">
+                <FormModal open={showRevModal} onClose={() => setShowRevModal(false)} title="Request Demand Revision / Adjustment" subtitle="Requires separate officer approval before changing property dues." maxWidth="2xl">
                   <div className="space-y-3 text-xs">
                     <div className="grid grid-cols-2 gap-2.5">
                       <div><label className="block font-semibold text-slate-700 mb-1">GMC-PID</label><input value={revPid} onChange={(e) => setRevPid(e.target.value)} className="w-full border border-slate-200 rounded-lg px-2.5 py-2 font-mono bg-white" /></div>
@@ -559,7 +559,7 @@ export const PaymentsBillingModule: React.FC = () => {
               >
                 <Plus className="w-3.5 h-3.5" /> Create Stub Demand
               </button>
-              <FormModal open={showStubModal} onClose={() => setShowStubModal(false)} title="Create Demand (Stub Module)" subtitle="For revenue heads without full SOW workflow spec." maxWidth="md">
+              <FormModal open={showStubModal} onClose={() => setShowStubModal(false)} title="Create Demand (Stub Module)" subtitle="For revenue heads without full SOW workflow spec." maxWidth="xl">
                 <div className="space-y-3 text-xs">
                   <select value={stubHead} onChange={(e) => setStubHead(e.target.value as StubDemandItem['head'])} className="w-full border border-slate-200 rounded-lg px-2.5 py-2 bg-white">
                     <option value="SWM User Charge">SWM User Charge</option>

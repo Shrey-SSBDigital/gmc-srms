@@ -231,7 +231,7 @@ export const AdminConfigModule: React.FC = () => {
               <button type="button" onClick={() => setShowMdModal(true)} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
                 <Plus className="w-4 h-4" /> Propose Rate / Rule Change
               </button>
-              <FormModal open={showMdModal} onClose={() => setShowMdModal(false)} title="Propose Master Rate / Rule Change (Data Steward)" subtitle="Saved as DRAFT; requires Dept Head approval before publishing." maxWidth="lg">
+              <FormModal open={showMdModal} onClose={() => setShowMdModal(false)} title="Propose Master Rate / Rule Change (Data Steward)" subtitle="Saved as DRAFT; requires Dept Head approval before publishing." maxWidth="2xl">
                 <div className="space-y-3 text-xs">
                   <div><label className="block font-semibold text-slate-700 mb-1">Proposal Title</label><input value={mdTitle} onChange={(e) => setMdTitle(e.target.value)} className="w-full border border-slate-200 rounded-lg px-2.5 py-2" /></div>
                   <div className="grid grid-cols-2 gap-2.5">

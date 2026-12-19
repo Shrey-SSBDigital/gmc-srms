@@ -7,7 +7,7 @@ interface FormModalProps {
   title: string;
   subtitle?: string;
   badge?: string;
-  maxWidth?: 'md' | 'lg' | 'xl' | '2xl';
+  maxWidth?: 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl';
   children: React.ReactNode;
 }
 
@@ -16,6 +16,9 @@ const WIDTH_MAP = {
   lg: 'max-w-lg',
   xl: 'max-w-xl',
   '2xl': 'max-w-2xl',
+  '3xl': 'max-w-3xl',
+  '4xl': 'max-w-4xl',
+  '5xl': 'max-w-5xl',
 };
 
 export const FormModal: React.FC<FormModalProps> = ({
@@ -24,7 +27,7 @@ export const FormModal: React.FC<FormModalProps> = ({
   title,
   subtitle,
   badge = 'Pre-filled Form',
-  maxWidth = '2xl',
+  maxWidth = '3xl',
   children,
 }) => {
   useEffect(() => {
@@ -44,10 +47,10 @@ export const FormModal: React.FC<FormModalProps> = ({
       onClick={onClose}
     >
       <div
-        className={`bg-white rounded-2xl ${WIDTH_MAP[maxWidth]} w-full shadow-2xl border border-slate-200 overflow-hidden max-h-[90vh] flex flex-col`}
+        className={`bg-white rounded-2xl ${WIDTH_MAP[maxWidth]} w-full shadow-2xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-5 py-4 bg-slate-900 text-white flex items-start justify-between gap-3 shrink-0">
+        <div className="px-6 py-4 bg-slate-900 text-white flex items-start justify-between gap-3 shrink-0">
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h3 className="text-sm sm:text-base font-bold tracking-tight">{title}</h3>
@@ -68,7 +71,7 @@ export const FormModal: React.FC<FormModalProps> = ({
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="p-5 overflow-y-auto space-y-4">{children}</div>
+        <div className="p-6 overflow-y-auto space-y-4">{children}</div>
       </div>
     </div>
   );
