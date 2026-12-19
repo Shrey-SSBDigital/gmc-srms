@@ -1855,7 +1855,7 @@ export const SrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const id = `SEC-2026-${Math.floor(10 + Math.random() * 89)}`;
     const finding: SecurityAuditFinding = {
       id,
-      auditCycle: 'H2 2026 VAPT (6-Monthly)',
+      auditCycle: 'H2 2026 (6-Monthly)',
       title: input.title,
       severity: input.severity,
       module: input.module,
@@ -2136,7 +2136,7 @@ export const SrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         actorId: persona?.id ?? '',
         actorName: persona?.name ?? '',
         actorRole: persona?.roleLabel ?? '',
-        action: `VAPT_${status.toUpperCase().replace(/\s+/g, '_')}`,
+        action: `SECURITY_AUDIT_${status.toUpperCase().replace(/\s+/g, '_')}`,
         afterState: status,
         remarks: notes,
       }),

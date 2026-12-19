@@ -1222,7 +1222,7 @@ export const INITIAL_FIELD_ROUTES: FieldRouteAssignment[] = [
 export const INITIAL_SECURITY_AUDITS: SecurityAuditFinding[] = [
   {
     id: 'SEC-2026-01',
-    auditCycle: 'H2 2026 VAPT (6-Monthly)',
+    auditCycle: 'H2 2026 (6-Monthly)',
     title: 'Mask citizen phone/email on Ward/Circle read views without PII flag',
     severity: 'High',
     module: 'Property Master & RBAC',
@@ -1233,7 +1233,7 @@ export const INITIAL_SECURITY_AUDITS: SecurityAuditFinding[] = [
   },
   {
     id: 'SEC-2026-02',
-    auditCycle: 'H2 2026 VAPT (6-Monthly)',
+    auditCycle: 'H2 2026 (6-Monthly)',
     title: 'Ensure Officials-Only AI rejects non-MFA or citizen sessions',
     severity: 'Critical',
     module: 'Official AI Assistant',
@@ -1244,7 +1244,7 @@ export const INITIAL_SECURITY_AUDITS: SecurityAuditFinding[] = [
   },
   {
     id: 'SEC-2026-03',
-    auditCycle: 'H2 2026 VAPT (6-Monthly)',
+    auditCycle: 'H2 2026 (6-Monthly)',
     title: 'Add retry backoff logging for IGR Assam webhook timeouts',
     severity: 'Medium',
     module: 'API Platform',

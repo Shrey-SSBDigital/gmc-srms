@@ -400,7 +400,7 @@ export function runOfficialAiQuery(params: {
   const asksTradeHoardingInspect = /trade|licence|license|penalty|hoarding|hid|inspect|field|route|enforcement/.test(qLower);
   const asksGrievanceOrCall = /grievance|call|centre|center|ivr|ticket|sla|escalat|whatsapp/.test(qLower);
   const asksGis = /gis|drone|survey|duplicate|merge|extension/.test(qLower);
-  const asksSecurity = /security|vapt|cert-in|vulnerability|api log|audit/.test(qLower);
+  const asksSecurity = /security|cert-in|vulnerability|api log|audit/.test(qLower);
 
   if (asksHoldingOrScrutiny) {
     const totalArrears = scopedProps.reduce((s, p) => s + p.arrears + p.penaltyDue, 0);
@@ -483,14 +483,14 @@ export function runOfficialAiQuery(params: {
 
   if (asksSecurity) {
     if (deptClearance) {
-      const openVapt = data.securityAudits.filter((s) => s.status !== 'Retested & Closed');
+      const openFindings = data.securityAudits.filter((s) => s.status !== 'Retested & Closed');
       dataPoints.push(
-        `Security & Audit Clearance View: ${openVapt.length} open/assigned VAPT findings out of ${data.securityAudits.length}; ${data.apiLogs.length} external API exchange logs audited.`
+        `Security Clearance View: ${openFindings.length} open/assigned findings out of ${data.securityAudits.length}; ${data.apiLogs.length} external API exchange logs audited.`
       );
     } else {
       deptRedacted = true;
       dataPoints.push(
-        `[Confidential Departmental Security Data Redacted]: Detailed VAPT vulnerability payloads and internal security audit items require Commissioner, System Admin, Legal Officer, or Data Steward clearance.`
+        `[Confidential Departmental Data Redacted]: Detailed vulnerability payloads and internal security items require Commissioner, System Admin, Legal Officer, or Data Steward clearance.`
       );
     }
   }
@@ -646,7 +646,7 @@ export function runAcceptanceSuite(params: {
   });
 
   const resDeptRedact = runOfficialAiQuery({
-    question: 'Show open VAPT security vulnerability audit details',
+    question: 'Show open security vulnerability audit details',
     persona: collector,
     purpose: 'Inspection Preparation',
     knowledgeBase: params.knowledgeBase,
@@ -687,7 +687,7 @@ export function runAcceptanceSuite(params: {
     {
       id: 'AT-05',
       criterion: 'PII & Sensitive Departmental Masking',
-      threshold: 'Mask PII (!canViewPii) & VAPT',
+      threshold: 'Mask PII (!canViewPii) & Restricted Data',
       actual: `PII Masked=${resMask.piiMasked}, Dept Redacted=${resDeptRedact.deptRedacted}`,
       passed: resMask.piiMasked && resDeptRedact.deptRedacted,
     },

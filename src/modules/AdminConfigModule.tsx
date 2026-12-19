@@ -99,9 +99,9 @@ export const AdminConfigModule: React.FC = () => {
   return (
     <div className="space-y-5">
       <SectionHeader
-        title="Admin: No-Code Workflow Builder, Masters, API Platform & Security Audit"
-        subtitle="Versioned stage-list editor (running cases keep original version), effective-dated masters, API logs, W13 VAPT & immutable audit trail."
-        sowRef="§5, §7, W13"
+        title="Admin: No-Code Workflow Builder, Masters, API Platform & Audit Trail"
+        subtitle="Versioned stage-list editor (running cases keep original version), effective-dated masters, API logs & immutable audit trail."
+        sowRef="§5, §7"
         right={<DemoValueBadge label="App Server: 8 vCPU · 32 GB RAM (Assumption)" />}
       />
 
@@ -115,7 +115,6 @@ export const AdminConfigModule: React.FC = () => {
                 { id: 'api_platform', label: `API Platform (${apiLogs.length})` },
               ]
             : []),
-          ...(policy.canManageSecurityAudit ? [{ id: 'security_audit', label: `W13 Security Audit (${securityAudits.length})` }] : []),
         ].map((t) => (
           <button
             key={t.id}
@@ -380,9 +379,9 @@ export const AdminConfigModule: React.FC = () => {
         <div className="space-y-4">
           <div className="flex justify-end">
             <button type="button" onClick={() => setShowSecModal(true)} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
-              <Plus className="w-4 h-4" /> Log VAPT Finding
+              <Plus className="w-4 h-4" /> Log Security Finding
             </button>
-            <FormModal open={showSecModal} onClose={() => setShowSecModal(false)} title="Audit & Log VAPT Security Finding" subtitle="Starts Open; Admin assigns to IT Cell; Auditor retests & closes." maxWidth="md">
+            <FormModal open={showSecModal} onClose={() => setShowSecModal(false)} title="Audit & Log Security Finding" subtitle="Starts Open; Admin assigns to IT Cell; Auditor retests & closes." maxWidth="md">
               <div className="space-y-3 text-xs">
                 <div><label className="block font-semibold text-slate-700 mb-1">Finding Description</label><input value={secTitle} onChange={(e) => setSecTitle(e.target.value)} className="w-full border border-slate-200 rounded-lg px-2.5 py-2" /></div>
                 <div><label className="block font-semibold text-slate-700 mb-1">Severity</label><select value={secSev} onChange={(e) => setSecSev(e.target.value as SecurityAuditFinding['severity'])} className="w-full border border-slate-200 rounded-lg px-2.5 py-2 bg-white"><option value="Critical">Critical</option><option value="High">High</option><option value="Medium">Medium</option><option value="Low">Low</option></select></div>

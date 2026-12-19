@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<title>GMC-SRMS Complete End-to-End Flow Guide</title>
+<title>Guwahati Municipal Corporation Smart Revenue Management System — Complete End-to-End Flow Guide</title>
 <style>
   @page { size: A4; margin: 14mm 12mm; }
   * { box-sizing: border-box; }
@@ -11,23 +11,23 @@
     color: #0f172a;
     background: #ffffff;
     font-size: 9.2pt;
-    line-height: 1.42;
+    line-height: 1.45;
     margin: 0;
   }
   .cover {
     background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #047857 100%);
     color: #fff;
-    padding: 28px 26px;
+    padding: 26px 24px;
     border-radius: 12px;
-    margin-bottom: 18px;
+    margin-bottom: 16px;
   }
-  .cover h1 { margin: 0 0 6px; font-size: 20pt; letter-spacing: -0.3px; }
+  .cover h1 { margin: 0 0 6px; font-size: 18pt; letter-spacing: -0.2px; }
   .cover p { margin: 0; font-size: 10pt; color: #dbeafe; }
   .meta-bar {
     display: flex;
     flex-wrap: wrap;
-    gap: 10px;
-    margin-top: 14px;
+    gap: 8px;
+    margin-top: 12px;
     font-size: 8.2pt;
   }
   .meta-pill {
@@ -40,21 +40,15 @@
     font-size: 12.5pt;
     color: #1e293b;
     border-bottom: 2px solid #4f46e5;
-    padding-bottom: 3px;
-    margin: 16px 0 8px;
-    page-break-after: avoid;
-  }
-  h3 {
-    font-size: 10.5pt;
-    color: #312e81;
-    margin: 10px 0 4px;
+    padding-bottom: 4px;
+    margin: 16px 0 10px;
     page-break-after: avoid;
   }
   table {
     width: 100%;
     border-collapse: collapse;
-    margin-bottom: 12px;
-    font-size: 8.3pt;
+    margin-bottom: 4px;
+    font-size: 8.4pt;
     page-break-inside: avoid;
   }
   th {
@@ -66,7 +60,7 @@
     border: 1px solid #cbd5e1;
   }
   td {
-    padding: 4.5px 7px;
+    padding: 5px 7px;
     border: 1px solid #cbd5e1;
     vertical-align: top;
   }
@@ -85,30 +79,33 @@
     align-items: center;
     background: #eef2ff;
     color: #1e1b4b;
-    padding: 5px 9px;
+    padding: 6px 10px;
     border-radius: 6px;
     font-weight: 700;
     font-size: 9.8pt;
-    margin-bottom: 7px;
+    margin-bottom: 6px;
   }
   .flow-route {
-    font-family: Consolas, monospace;
     font-size: 8pt;
     color: #4338ca;
     background: #ffffff;
     border: 1px solid #c7d2fe;
-    padding: 1px 6px;
+    padding: 2px 7px;
     border-radius: 4px;
+  }
+  .flow-summary {
+    font-size: 8.5pt;
+    color: #334155;
+    margin: 0 0 7px 2px;
   }
   .badge {
     display: inline-block;
-    font-size: 7.4pt;
+    font-size: 7.5pt;
     font-weight: 700;
-    padding: 1px 5px;
+    padding: 2px 6px;
     border-radius: 4px;
     background: #e2e8f0;
     color: #1e293b;
-    font-family: Consolas, monospace;
   }
   .badge-cit { background: #dcfce7; color: #166534; }
   .badge-off { background: #dbeafe; color: #1e40af; }
@@ -117,14 +114,14 @@
   .note {
     background: #fffbeb;
     border-left: 3px solid #d97706;
-    padding: 7px 10px;
-    font-size: 8.4pt;
+    padding: 8px 11px;
+    font-size: 8.5pt;
     margin: 8px 0 12px;
     border-radius: 0 6px 6px 0;
   }
   .footer {
     text-align: center;
-    font-size: 7.6pt;
+    font-size: 7.8pt;
     color: #64748b;
     margin-top: 16px;
     border-top: 1px solid #e2e8f0;
@@ -135,159 +132,168 @@
 <body>
 
 <div class="cover">
-  <h1>GMC-SRMS — Complete End-to-End Flow Guide</h1>
-  <p>Guwahati Municipal Corporation · Smart Revenue Management System (Demo)</p>
+  <h1>Guwahati Municipal Corporation — Smart Revenue Management System</h1>
+  <p>Complete Step-by-Step Process Flow Guide (Demonstration Version)</p>
   <div class="meta-bar">
     <span class="meta-pill">11 End-to-End Flows</span>
-    <span class="meta-pill">21 Login Personas (2 Citizens + 2 Businesses + 17 Officer Roles)</span>
-    <span class="meta-pill">Pre-filled Tester Dialog Forms</span>
-    <span class="meta-pill">Scoped Reset Test Users Button</span>
-    <span class="meta-pill">Strict Separation of Concerns</span>
+    <span class="meta-pill">21 User Accounts (2 Citizens, 2 Businesses, 17 Officer Roles)</span>
+    <span class="meta-pill">Pre-filled Forms for Easy Testing</span>
+    <span class="meta-pill">Clear Role Separation</span>
   </div>
 </div>
 
 <div class="note">
-  <strong>How to Reset / Re-test Only the Demo Tester Accounts:</strong> Click the amber <strong>Reset Test Users</strong> button in the top header bar anytime. It resets <strong>only</strong> the 1 Citizen Demo Tester (<strong>Vikram Talukdar</strong> · <code>citizen2@demo.gmc</code>) and 1 Business Demo Tester (<strong>Rohan Das / Brahmaputra Mart</strong> · <code>business2@demo.gmc</code>) while keeping the static reference Citizen (<code>Aarav Mahanta</code>) &amp; Business (<code>Meera Agarwal</code>) intact. For a full city-wide reset, click <em>Reset Seed</em> at the bottom of the left sidebar.
+  <strong>How to Reset the Demonstration Accounts:</strong> Click the amber <strong>Reset Test Users</strong> button in the top header bar at any time. This resets only the Citizen Test Account (<strong>Vikram Talukdar</strong>) and the Business Test Account (<strong>Rohan Das / Brahmaputra Mart</strong>) while keeping the reference Citizen (<strong>Aarav Mahanta</strong>) and Business (<strong>Meera Agarwal</strong>) untouched. To reset the entire system to its starting state, click <strong>Reset Seed</strong> at the bottom of the left menu.
 </div>
 
 <h2>Step-by-Step Guide — All 11 End-to-End Process Flows</h2>
 
 <div class="flow-card">
-  <div class="flow-title"><span>Flow 1 — New Holding Number (W1)</span><span class="flow-route">Property &amp; Holding (W1)</span></div>
+  <div class="flow-title"><span>Flow 1 — New Property Holding Number</span><span class="flow-route">Property and Holding</span></div>
+  <p class="flow-summary"><strong>In simple words:</strong> A citizen applies for a new property holding number, officers verify the documents and inspect the site, and the system creates the property record and first tax bill.</p>
   <table>
-    <thead><tr><th>Step</th><th>Action / What to Click</th><th>Who Performs</th><th>Sidebar Tab &amp; Sub-Tab</th></tr></thead>
+    <thead><tr><th>Step</th><th>What Happens</th><th>Who Performs</th><th>Where to Go in the Menu</th></tr></thead>
     <tbody>
-      <tr><td>1</td><td>Click <strong>Apply Holding No (W1)</strong> → review pre-filled dialog (floors, occupancy, optional GMC-PID, file picker) → <strong>Submit W1 Application</strong>.</td><td><span class="badge badge-cit">Citizen (Vikram)</span></td><td>Property &amp; Holding (W1) → <em>W1 Holding Applications</em></td></tr>
-      <tr><td>2</td><td>Review auto-calculated ARV preview, fraud advisory flag (if <code>area&lt;500 &amp; floors≥3</code>) &amp; mock GIS/IGR checks.</td><td><span class="badge badge-sys">System (Auto)</span></td><td>Property &amp; Holding (W1) → <em>W1 Holding Applications</em></td></tr>
-      <tr><td>3</td><td>Click <strong>Verify</strong> / <strong>Reject</strong> / <strong>Resubmit</strong> on each doc in W10 queue, then forward to field inspection.</td><td><span class="badge badge-off">Verification Officer</span></td><td>Property &amp; Holding (W1) → <em>W1 Holding Applications</em></td></tr>
-      <tr><td>4</td><td>Perform field visit check &amp; click <strong>APPROVE</strong> (or <strong>REJECT</strong> / <strong>Rollback</strong>).</td><td><span class="badge badge-off">Ward Officer / RI</span></td><td>Property &amp; Holding (W1) → <em>W1 Holding Applications</em></td></tr>
-      <tr><td>5</td><td>System auto-generates unique <strong>Holding No + GMC-PID</strong>, adds property to registry &amp; raises initial demand.</td><td><span class="badge badge-sys">System (Auto)</span></td><td>Property &amp; Holding (W1) → <em>Property Master</em></td></tr>
-      <tr><td>6</td><td>Pay initial demand (UPI/Card/Net Banking) &amp; view/print QR receipt; open public <code>/verify</code> link.</td><td><span class="badge badge-cit">Citizen (Vikram)</span></td><td>Demand &amp; Recon (W2/W3) → <em>W3 Payment &amp; QR Receipts</em></td></tr>
-      <tr><td>7</td><td>Click <strong>Run Auto-Match (System)</strong> or <strong>Match Scroll</strong> to reconcile payment.</td><td><span class="badge badge-off">Finance Officer</span></td><td>Demand &amp; Recon (W2/W3) → <em>Bank Scroll Reconciliation</em></td></tr>
+      <tr><td>1</td><td>The citizen opens the new holding form, checks the pre-filled property details (floors, occupancy, optional existing property number, and uploaded files), and submits the application.</td><td><span class="badge badge-cit">Citizen (Vikram)</span></td><td>Property and Holding, then Holding Applications</td></tr>
+      <tr><td>2</td><td>The system automatically calculates the estimated Annual Rateable Value, checks for any area mismatch advisory, and runs simulated location and registration checks.</td><td><span class="badge badge-sys">System (Automatic)</span></td><td>Property and Holding, then Holding Applications</td></tr>
+      <tr><td>3</td><td>The Verification Officer checks each uploaded document (Verify, Reject, or Ask for Resubmission) and forwards the file for field inspection.</td><td><span class="badge badge-off">Verification Officer</span></td><td>Property and Holding, then Holding Applications</td></tr>
+      <tr><td>4</td><td>The Ward Officer or Revenue Inspector conducts the site check and clicks Approve (or Reject or Send Back).</td><td><span class="badge badge-off">Ward Officer or Revenue Inspector</span></td><td>Property and Holding, then Holding Applications</td></tr>
+      <tr><td>5</td><td>The system generates a unique Holding Number and Property Identification Number, adds the property to the master registry, and creates the first tax bill.</td><td><span class="badge badge-sys">System (Automatic)</span></td><td>Property and Holding, then Property Master</td></tr>
+      <tr><td>6</td><td>The citizen pays the tax bill online, downloads the Quick Response Code receipt, and can verify it on the public verification page.</td><td><span class="badge badge-cit">Citizen (Vikram)</span></td><td>Demand and Reconciliation, then Payment and Receipts</td></tr>
+      <tr><td>7</td><td>The Finance Officer runs automatic matching or manually matches the payment against the bank scroll record.</td><td><span class="badge badge-off">Finance Officer</span></td><td>Demand and Reconciliation, then Bank Scroll Reconciliation</td></tr>
     </tbody>
   </table>
 </div>
 
 <div class="flow-card">
-  <div class="flow-title"><span>Flow 2 — Mutation of Holding (W4)</span><span class="flow-route">Mutation &amp; Files (W4)</span></div>
+  <div class="flow-title"><span>Flow 2 — Transfer of Property Ownership (Mutation)</span><span class="flow-route">Mutation and Files</span></div>
+  <p class="flow-summary"><strong>In simple words:</strong> When a property is sold or inherited, the new owner applies to update the municipal ownership record while keeping the full history of previous owners.</p>
   <table>
-    <thead><tr><th>Step</th><th>Action / What to Click</th><th>Who Performs</th><th>Sidebar Tab &amp; Sub-Tab</th></tr></thead>
+    <thead><tr><th>Step</th><th>What Happens</th><th>Who Performs</th><th>Where to Go in the Menu</th></tr></thead>
     <tbody>
-      <tr><td>1</td><td>Click <strong>Apply Mutation</strong> → pre-filled dialog auto-fetches property by <code>GMC-PID</code> → <strong>Pay ₹500 Fee &amp; Submit Mutation</strong>.</td><td><span class="badge badge-cit">Citizen (Vikram)</span></td><td>Mutation &amp; Files (W4) → <em>W4 Mutations</em></td></tr>
-      <tr><td>2</td><td>Mock Dharitree (ILRMS) &amp; IGR Assam deed check run automatically; disputed cases flag for Legal.</td><td><span class="badge badge-sys">System (Auto)</span></td><td>Mutation &amp; Files (W4) → <em>W4 Mutations</em></td></tr>
-      <tr><td>3</td><td>Scrutinise application &amp; forward (or test <strong>Rollback</strong> — trail entry is preserved).</td><td><span class="badge badge-off">Mutation Officer</span></td><td>Mutation &amp; Files (W4) → <em>W4 Mutations</em></td></tr>
-      <tr><td>4</td><td>Verify land/patta ownership match &amp; forward.</td><td><span class="badge badge-off">Circle Officer</span></td><td>Mutation &amp; Files (W4) → <em>W4 Mutations</em></td></tr>
-      <tr><td>5</td><td>For disputed cases, review legal objections &amp; forward back to approval.</td><td><span class="badge badge-off">Legal / Assessment Officer</span></td><td>Mutation &amp; Files (W4) → <em>W4 Mutations</em></td></tr>
-      <tr><td>6</td><td>Approve mutation → System appends effective-dated owner &amp; revises demand; click <strong>Print / Save PDF</strong> on QR Certificate.</td><td><span class="badge badge-off">Mutation Officer</span> / <span class="badge badge-cit">Citizen</span></td><td>Mutation &amp; Files (W4) → <em>W4 Mutations</em></td></tr>
+      <tr><td>1</td><td>The citizen opens the mutation form, enters the Property Identification Number to load property details, pays the 500 Rupees fee, and submits the application.</td><td><span class="badge badge-cit">Citizen (Vikram)</span></td><td>Mutation and Files, then Mutations</td></tr>
+      <tr><td>2</td><td>The system runs simulated land record and deed registration checks automatically; any disputed case is flagged for legal review.</td><td><span class="badge badge-sys">System (Automatic)</span></td><td>Mutation and Files, then Mutations</td></tr>
+      <tr><td>3</td><td>The Mutation Officer reviews the application and forwards it (or sends it back; sending back always preserves the full history trail).</td><td><span class="badge badge-off">Mutation Officer</span></td><td>Mutation and Files, then Mutations</td></tr>
+      <tr><td>4</td><td>The Circle Officer verifies that the land record and ownership details match and forwards the file.</td><td><span class="badge badge-off">Circle Officer</span></td><td>Mutation and Files, then Mutations</td></tr>
+      <tr><td>5</td><td>If the case is disputed, the Legal Officer or Assessment Officer reviews legal objections before clearing it for approval.</td><td><span class="badge badge-off">Legal or Assessment Officer</span></td><td>Mutation and Files, then Mutations</td></tr>
+      <tr><td>6</td><td>The Mutation Officer approves the transfer; the system adds the new owner with an effective date, updates the tax demand, and provides a printable Quick Response Code certificate.</td><td><span class="badge badge-off">Mutation Officer</span> and <span class="badge badge-cit">Citizen</span></td><td>Mutation and Files, then Mutations</td></tr>
     </tbody>
   </table>
 </div>
 
 <div class="flow-card">
-  <div class="flow-title"><span>Flow 3 — Trade Licence &amp; Smart Penalty (W6 &amp; W7)</span><span class="flow-route">Trade, Penalty &amp; Hoard</span></div>
+  <div class="flow-title"><span>Flow 3 — Trade Licence and Shop Penalty</span><span class="flow-route">Trade, Penalty and Hoardings</span></div>
+  <p class="flow-summary"><strong>In simple words:</strong> A business applies for and receives a digital trade licence, while field inspectors can issue evidence-backed penalties to unlicensed or expired shops.</p>
   <table>
-    <thead><tr><th>Step</th><th>Action / What to Click</th><th>Who Performs</th><th>Sidebar Tab &amp; Sub-Tab</th></tr></thead>
+    <thead><tr><th>Step</th><th>What Happens</th><th>Who Performs</th><th>Where to Go in the Menu</th></tr></thead>
     <tbody>
-      <tr><td>1</td><td>Click <strong>Apply for Trade Licence</strong> → submit pre-filled dialog with category fee (₹1k–₹5k).</td><td><span class="badge badge-cit">Business / Advertiser (Rohan)</span></td><td>Trade, Penalty &amp; Hoard → <em>Trade Licences</em></td></tr>
-      <tr><td>2</td><td>Click <strong>Record Inspection</strong>, then <strong>Approve &amp; Issue</strong> → QR licence live at <code>/verify/:tlNo</code>.</td><td><span class="badge badge-off">TL Inspector / Officer</span></td><td>Trade, Penalty &amp; Hoard → <em>Trade Licences</em></td></tr>
-      <tr><td>3</td><td>On expiry, click <strong>Renew on Expiry</strong> (or <strong>Suspend / Seal</strong> for non-compliance).</td><td><span class="badge badge-cit">Business</span> / <span class="badge badge-off">Enforcement</span></td><td>Trade, Penalty &amp; Hoard → <em>Trade Licences</em></td></tr>
-      <tr><td>4</td><td><em>Unlicensed Shop:</em> Search shop → view status (<code>Not Found/Expired/Suspended</code>) → capture watermarked GPS/photo → confirm matrix penalty → <strong>Issue Penalty Notice (e-Signed)</strong>.</td><td><span class="badge badge-off">TL Inspector</span></td><td>Trade, Penalty &amp; Hoard → <em>Field Penalty Mobile App</em></td></tr>
-      <tr><td>5</td><td>Pay penalty (<strong>Pay Penalty</strong>) OR send reminder → <strong>Escalate to Enforcement</strong> → <strong>Execute Sealing</strong>.</td><td><span class="badge badge-cit">Business</span> / <span class="badge badge-enf">Enforcement</span></td><td>Trade, Penalty &amp; Hoard → <em>Penalty Notices &amp; Enforcement</em></td></tr>
+      <tr><td>1</td><td>The business owner opens the trade licence form and submits the application with the category fee (between 1,000 and 5,000 Rupees).</td><td><span class="badge badge-cit">Business Owner (Rohan)</span></td><td>Trade, Penalty and Hoardings, then Trade Licences</td></tr>
+      <tr><td>2</td><td>The Trade Licence Inspector or Officer records the shop inspection and approves the licence, making the Quick Response Code certificate live for public verification.</td><td><span class="badge badge-off">Trade Licence Inspector or Officer</span></td><td>Trade, Penalty and Hoardings, then Trade Licences</td></tr>
+      <tr><td>3</td><td>When a licence expires, the business owner can renew it; for non-compliance, enforcement officers can suspend or seal the premises.</td><td><span class="badge badge-cit">Business</span> and <span class="badge badge-enf">Enforcement</span></td><td>Trade, Penalty and Hoardings, then Trade Licences</td></tr>
+      <tr><td>4</td><td>For an unlicensed or expired shop, the inspector searches the shop, captures Global Positioning System coordinates and a watermarked photo, confirms the penalty amount, and issues an electronically signed notice.</td><td><span class="badge badge-off">Trade Licence Inspector</span></td><td>Trade, Penalty and Hoardings, then Field Penalty Mobile Application</td></tr>
+      <tr><td>5</td><td>The business owner pays the penalty, or officers send a reminder, escalate to Enforcement, and seal the shop if unpaid.</td><td><span class="badge badge-cit">Business</span> and <span class="badge badge-enf">Enforcement</span></td><td>Trade, Penalty and Hoardings, then Penalty Notices and Enforcement</td></tr>
     </tbody>
   </table>
 </div>
 
 <div class="flow-card">
-  <div class="flow-title"><span>Flow 4 — Advertisement / Hoarding Lifecycle (W8)</span><span class="flow-route">Trade, Penalty &amp; Hoard</span></div>
+  <div class="flow-title"><span>Flow 4 — Advertisement and Hoarding Licence</span><span class="flow-route">Trade, Penalty and Hoardings</span></div>
+  <p class="flow-summary"><strong>In simple words:</strong> Advertising agencies apply for hoarding permission with site verification and fee payment, while unauthorised hoardings can be fined or removed.</p>
   <table>
-    <thead><tr><th>Step</th><th>Action / What to Click</th><th>Who Performs</th><th>Sidebar Tab &amp; Sub-Tab</th></tr></thead>
+    <thead><tr><th>Step</th><th>What Happens</th><th>Who Performs</th><th>Where to Go in the Menu</th></tr></thead>
     <tbody>
-      <tr><td>1</td><td>Click <strong>Apply Hoarding Licence</strong> → submit pre-filled dialog (Agency, Location, Ward, Type, Size).</td><td><span class="badge badge-cit">Business / Advertiser (Rohan)</span></td><td>Trade, Penalty &amp; Hoard → <em>Advertisement / Hoardings</em></td></tr>
-      <tr><td>2</td><td>Click <strong>Verify Site (RI)</strong> to confirm GIS location.</td><td><span class="badge badge-off">Ward Officer / RI</span></td><td>Trade, Penalty &amp; Hoard → <em>Advertisement / Hoardings</em></td></tr>
-      <tr><td>3</td><td>Click <strong>Pay Fee</strong> on the verified hoarding card.</td><td><span class="badge badge-cit">Business / Advertiser (Rohan)</span></td><td>Trade, Penalty &amp; Hoard → <em>Advertisement / Hoardings</em></td></tr>
-      <tr><td>4</td><td>Click <strong>Approve &amp; Issue QR (Hoarding Cell)</strong> → <code>GMC-HID</code> &amp; QR generated.</td><td><span class="badge badge-off">Hoarding Officer</span></td><td>Trade, Penalty &amp; Hoard → <em>Advertisement / Hoardings</em></td></tr>
-      <tr><td>5</td><td>Log periodic inspection (<strong>Inspect (RI)</strong>); agency can <strong>Renew</strong>, <strong>Transfer</strong> or <strong>Cancel</strong>.</td><td><span class="badge badge-off">RI</span> / <span class="badge badge-cit">Business</span></td><td>Trade, Penalty &amp; Hoard → <em>Advertisement / Hoardings</em></td></tr>
-      <tr><td>6</td><td><em>Unauthorised:</em> Click <strong>Flag Unauthorised Hoarding</strong> → <strong>Issue Notice</strong> → Owner pays penalty OR <strong>Remove Hoarding</strong>.</td><td><span class="badge badge-off">GIS/RI</span> → <span class="badge badge-off">Hoarding</span> → <span class="badge badge-enf">Enforcement</span></td><td>Trade, Penalty &amp; Hoard → <em>Advertisement / Hoardings</em></td></tr>
+      <tr><td>1</td><td>The advertiser submits the hoarding application with agency name, location, ward, hoarding type, and size.</td><td><span class="badge badge-cit">Business or Advertiser (Rohan)</span></td><td>Trade, Penalty and Hoardings, then Advertisement and Hoardings</td></tr>
+      <tr><td>2</td><td>The Ward Officer or Revenue Inspector verifies the physical site and Geographic Information System location.</td><td><span class="badge badge-off">Ward Officer or Revenue Inspector</span></td><td>Trade, Penalty and Hoardings, then Advertisement and Hoardings</td></tr>
+      <tr><td>3</td><td>After site verification, the advertiser pays the hoarding licence fee online.</td><td><span class="badge badge-cit">Business or Advertiser (Rohan)</span></td><td>Trade, Penalty and Hoardings, then Advertisement and Hoardings</td></tr>
+      <tr><td>4</td><td>The Hoarding Officer approves the application and issues a unique Hoarding Identification Number with a Quick Response Code.</td><td><span class="badge badge-off">Hoarding Officer</span></td><td>Trade, Penalty and Hoardings, then Advertisement and Hoardings</td></tr>
+      <tr><td>5</td><td>Inspectors log periodic site checks, and the agency can renew, transfer, or cancel the hoarding licence.</td><td><span class="badge badge-off">Inspector</span> and <span class="badge badge-cit">Business</span></td><td>Trade, Penalty and Hoardings, then Advertisement and Hoardings</td></tr>
+      <tr><td>6</td><td>For an unauthorised hoarding, officers flag it, issue a penalty notice, and either collect the penalty or order removal.</td><td><span class="badge badge-off">Officers</span> and <span class="badge badge-enf">Enforcement</span></td><td>Trade, Penalty and Hoardings, then Advertisement and Hoardings</td></tr>
     </tbody>
   </table>
 </div>
 
 <div class="flow-card">
-  <div class="flow-title"><span>Flow 5 — Demand Generation &amp; Billing (W2)</span><span class="flow-route">Demand &amp; Recon (W2/W3)</span></div>
+  <div class="flow-title"><span>Flow 5 — Property Tax Demand Generation and Billing</span><span class="flow-route">Demand and Reconciliation</span></div>
+  <p class="flow-summary"><strong>In simple words:</strong> Revenue officers preview and generate bulk property tax bills for a zone or the whole city, notify citizens, and handle any bill revision requests.</p>
   <table>
-    <thead><tr><th>Step</th><th>Action / What to Click</th><th>Who Performs</th><th>Sidebar Tab &amp; Sub-Tab</th></tr></thead>
+    <thead><tr><th>Step</th><th>What Happens</th><th>Who Performs</th><th>Where to Go in the Menu</th></tr></thead>
     <tbody>
-      <tr><td>1</td><td>Approve rates in Master Data first.</td><td><span class="badge badge-off">Data Steward / Dept Head</span></td><td>Workflow &amp; Audit Admin → <em>Master Data</em></td></tr>
-      <tr><td>2</td><td>Select Zone (or All Zones) + optional <strong>Surcharge %</strong> → click <strong>Preview Demand Roll</strong>.</td><td><span class="badge badge-off">Revenue Officer</span></td><td>Demand &amp; Recon (W2/W3) → <em>W2 Demand Roll</em></td></tr>
-      <tr><td>3</td><td>Click <strong>Approve &amp; Issue Bulk Notices</strong> → dispatches mock SMS/Email/WhatsApp (check top-right bell).</td><td><span class="badge badge-off">Revenue / Commissioner</span></td><td>Demand &amp; Recon (W2/W3) → <em>W2 Demand Roll</em></td></tr>
-      <tr><td>4</td><td><em>Revision:</em> Click <strong>Request Demand Revision</strong> dialog → Approver clicks <strong>Approve &amp; Apply</strong> or <strong>Reject</strong>.</td><td><span class="badge badge-off">Revenue / Commissioner</span></td><td>Demand &amp; Recon (W2/W3) → <em>W2 Demand Roll</em></td></tr>
+      <tr><td>1</td><td>The Data Steward or Department Head ensures the approved tax rates are published in Master Data.</td><td><span class="badge badge-off">Data Steward or Department Head</span></td><td>Workflow and Audit Administration, then Master Data</td></tr>
+      <tr><td>2</td><td>The Revenue Officer selects a Zone (or All Zones), adds an optional surcharge percentage, and clicks Preview Demand Roll.</td><td><span class="badge badge-off">Revenue Officer</span></td><td>Demand and Reconciliation, then Demand Roll</td></tr>
+      <tr><td>3</td><td>The Revenue Officer or Commissioner approves and issues bulk notices, sending simulated text message, email, and WhatsApp alerts (visible in the top-right notification bell).</td><td><span class="badge badge-off">Revenue Officer or Commissioner</span></td><td>Demand and Reconciliation, then Demand Roll</td></tr>
+      <tr><td>4</td><td>If a bill needs correction, an officer submits a Demand Revision Request, which an approver can Approve and Apply or Reject.</td><td><span class="badge badge-off">Revenue Officer or Commissioner</span></td><td>Demand and Reconciliation, then Demand Roll</td></tr>
     </tbody>
   </table>
 </div>
 
 <div class="flow-card">
-  <div class="flow-title"><span>Flow 6 — Payment, Retry &amp; Reconciliation (W3)</span><span class="flow-route">Demand &amp; Recon (W2/W3)</span></div>
+  <div class="flow-title"><span>Flow 6 — Tax Payment, Retry and Bank Reconciliation</span><span class="flow-route">Demand and Reconciliation</span></div>
+  <p class="flow-summary"><strong>In simple words:</strong> Citizens pay their tax bills (with safe retry if a payment fails), and Finance Officers match every successful payment with bank scroll entries.</p>
   <table>
-    <thead><tr><th>Step</th><th>Action / What to Click</th><th>Who Performs</th><th>Sidebar Tab &amp; Sub-Tab</th></tr></thead>
+    <thead><tr><th>Step</th><th>What Happens</th><th>Who Performs</th><th>Where to Go in the Menu</th></tr></thead>
     <tbody>
-      <tr><td>1</td><td>View dues, pick gateway (<code>UPI/Net Banking/Card</code>), test <code>Outcome: Failed</code> → click <strong>Pay</strong>.</td><td><span class="badge badge-cit">Citizen (Own property)</span></td><td>Demand &amp; Recon (W2/W3) → <em>W3 Payment &amp; QR Receipts</em></td></tr>
-      <tr><td>2</td><td>On the failed ledger row, click <strong>Retry</strong> → creates successful payment + QR receipt + Bank Scroll entry.</td><td><span class="badge badge-cit">Citizen</span> / <span class="badge badge-sys">System</span></td><td>Demand &amp; Recon (W2/W3) → <em>W3 Payment &amp; QR Receipts</em></td></tr>
-      <tr><td>3</td><td>Click <strong>Run Auto-Match (System)</strong>, or manually click <strong>Match Scroll / Adjust / Refund</strong> on exceptions.</td><td><span class="badge badge-off">Finance Officer</span></td><td>Demand &amp; Recon (W2/W3) → <em>Bank Scroll Reconciliation</em></td></tr>
+      <tr><td>1</td><td>The citizen views pending dues, selects a payment method (Unified Payments Interface, Net Banking, or Card), and can test a failed payment outcome.</td><td><span class="badge badge-cit">Citizen (Own Property)</span></td><td>Demand and Reconciliation, then Payment and Receipts</td></tr>
+      <tr><td>2</td><td>On a failed payment row, the citizen clicks Retry, which completes the payment, issues a Quick Response Code receipt, and records a bank scroll entry.</td><td><span class="badge badge-cit">Citizen</span> and <span class="badge badge-sys">System</span></td><td>Demand and Reconciliation, then Payment and Receipts</td></tr>
+      <tr><td>3</td><td>The Finance Officer runs automatic matching or manually resolves exceptions using Match Scroll, Adjust, or Refund.</td><td><span class="badge badge-off">Finance Officer</span></td><td>Demand and Reconciliation, then Bank Scroll Reconciliation</td></tr>
     </tbody>
   </table>
 </div>
 
 <div class="flow-card">
-  <div class="flow-title"><span>Flow 7 — Defaulter Recovery (W5) &amp; Flow 8 — Notice &amp; Legal</span><span class="flow-route">Recovery &amp; Legal (W5/W11)</span></div>
+  <div class="flow-title"><span>Flow 7 — Defaulter Recovery and Flow 8 — Legal Notices and Hearings</span><span class="flow-route">Recovery and Legal</span></div>
+  <p class="flow-summary"><strong>In simple words:</strong> Officers identify high-risk tax defaulters and issue legal notices; citizens can pay or file an objection for a hearing, and unpaid cases go to Enforcement.</p>
   <table>
-    <thead><tr><th>Step</th><th>Action / What to Click</th><th>Who Performs</th><th>Sidebar Tab &amp; Sub-Tab</th></tr></thead>
+    <thead><tr><th>Step</th><th>What Happens</th><th>Who Performs</th><th>Where to Go in the Menu</th></tr></thead>
     <tbody>
-      <tr><td>1</td><td>Filter by Ward / Top-N, click risk score to expand factors, pick template &amp; click <strong>Issue Notice</strong>.</td><td><span class="badge badge-off">Revenue / Legal Officer</span></td><td>Recovery &amp; Legal (W5/W11) → <em>Defaulter Recovery</em></td></tr>
-      <tr><td>2</td><td>Login as <strong>Vikram</strong> (<code>citizen2@demo.gmc</code>) or <strong>Indrani</strong> (<code>citizen3@demo.gmc</code>) → see only own notice → click <strong>File Objection</strong>, <strong>Pay Partial</strong>, or <strong>Pay Demand</strong>.</td><td><span class="badge badge-cit">Citizen (W4 / W7)</span></td><td>Recovery &amp; Legal (W5/W11) → <em>Notices, Objections, Hearings</em></td></tr>
-      <tr><td>3</td><td>Schedule hearing (<strong>Hold Hearing</strong>) &amp; pass speaking order (<strong>Pass Order</strong>); set payment plan if needed.</td><td><span class="badge badge-off">Legal Officer</span></td><td>Recovery &amp; Legal (W5/W11) → <em>Notices, Objections, Hearings</em></td></tr>
-      <tr><td>4</td><td>Citizen may click <strong>Appeal Order</strong>; if unpaid, click <strong>Execute Recovery Action</strong>.</td><td><span class="badge badge-cit">Citizen</span> / <span class="badge badge-enf">Enforcement</span></td><td>Recovery &amp; Legal (W5/W11) → <em>Notices, Objections, Hearings</em></td></tr>
+      <tr><td>1</td><td>The Revenue or Legal Officer filters defaulters by ward, inspects the explainable risk score factors, selects a notice template, and issues a legal notice.</td><td><span class="badge badge-off">Revenue or Legal Officer</span></td><td>Recovery and Legal, then Defaulter Recovery</td></tr>
+      <tr><td>2</td><td>The citizen logs in (for example, Vikram or Indrani), views only their own notice, and clicks File Objection, Pay Partial, or Pay Demand.</td><td><span class="badge badge-cit">Citizen</span></td><td>Recovery and Legal, then Notices, Objections and Hearings</td></tr>
+      <tr><td>3</td><td>The Legal Officer schedules a hearing, passes a speaking order, and sets an instalment payment plan if approved.</td><td><span class="badge badge-off">Legal Officer</span></td><td>Recovery and Legal, then Notices, Objections and Hearings</td></tr>
+      <tr><td>4</td><td>The citizen may appeal the order; if the dues remain unpaid, Enforcement executes recovery action.</td><td><span class="badge badge-cit">Citizen</span> and <span class="badge badge-enf">Enforcement</span></td><td>Recovery and Legal, then Notices, Objections and Hearings</td></tr>
     </tbody>
   </table>
 </div>
 
 <div class="flow-card">
-  <div class="flow-title"><span>Flow 9 — Grievance &amp; Call Centre (W9)</span><span class="flow-route">Grievance &amp; WhatsApp</span></div>
+  <div class="flow-title"><span>Flow 9 — Citizen Grievances and Call Centre Support</span><span class="flow-route">Grievance and WhatsApp</span></div>
+  <p class="flow-summary"><strong>In simple words:</strong> Citizens or Call Centre agents log complaints, the system routes them with a 7-day Service Level Agreement timer, officers resolve them, and citizens confirm closure.</p>
   <table>
-    <thead><tr><th>Step</th><th>Action / What to Click</th><th>Who Performs</th><th>Sidebar Tab &amp; Sub-Tab</th></tr></thead>
+    <thead><tr><th>Step</th><th>What Happens</th><th>Who Performs</th><th>Where to Go in the Menu</th></tr></thead>
     <tbody>
-      <tr><td>1</td><td>Click <strong>Raise Grievance</strong> dialog (optional doc attachment) OR Call Centre agent clicks <strong>Create Call Centre Ticket</strong> (Channel: IVR/WhatsApp/SMS/Email).</td><td><span class="badge badge-cit">Citizen</span> / <span class="badge badge-off">Call Centre</span></td><td>Grievance &amp; WhatsApp → <em>W9 Grievances / Call Centre Console</em></td></tr>
-      <tr><td>2</td><td>System auto-routes by category with 7-day SLA timer; agent can search <strong>Agent Knowledge Assist</strong>.</td><td><span class="badge badge-sys">System</span> / <span class="badge badge-off">Call Centre</span></td><td>Grievance &amp; WhatsApp → <em>Call Centre Console</em></td></tr>
-      <tr><td>3</td><td>Concerned officer clicks <strong>Resolve</strong> (or <strong>Escalate</strong>).</td><td><span class="badge badge-off">Ward / Assessment / TL / Legal</span></td><td>Grievance &amp; WhatsApp → <em>W9 Grievances</em></td></tr>
-      <tr><td>4</td><td>Citizen clicks <strong>Confirm Closure</strong> (or <strong>Reopen</strong>).</td><td><span class="badge badge-cit">Citizen</span></td><td>Grievance &amp; WhatsApp → <em>W9 Grievances</em></td></tr>
+      <tr><td>1</td><td>The citizen raises a grievance directly (with optional document attachment), or a Call Centre agent logs a ticket from Interactive Voice Response, WhatsApp, text message, or email.</td><td><span class="badge badge-cit">Citizen</span> or <span class="badge badge-off">Call Centre Agent</span></td><td>Grievance and WhatsApp, then Grievances or Call Centre Console</td></tr>
+      <tr><td>2</td><td>The system routes the ticket by category with a 7-day Service Level Agreement timer, and the agent can search the Agent Knowledge Assist panel for approved answers.</td><td><span class="badge badge-sys">System</span> and <span class="badge badge-off">Call Centre Agent</span></td><td>Grievance and WhatsApp, then Call Centre Console</td></tr>
+      <tr><td>3</td><td>The assigned department officer clicks Resolve (or Escalate if further review is needed).</td><td><span class="badge badge-off">Assigned Department Officer</span></td><td>Grievance and WhatsApp, then Grievances</td></tr>
+      <tr><td>4</td><td>The citizen reviews the resolution and clicks Confirm Closure (or Reopen if the issue persists).</td><td><span class="badge badge-cit">Citizen</span></td><td>Grievance and WhatsApp, then Grievances</td></tr>
     </tbody>
   </table>
 </div>
 
 <div class="flow-card">
-  <div class="flow-title"><span>Flow 10 — Document Check (W10)</span><span class="flow-route">Property &amp; Holding / Mutation</span></div>
+  <div class="flow-title"><span>Flow 10 — Document Verification and Resubmission</span><span class="flow-route">Property, Holding and Mutation</span></div>
+  <p class="flow-summary"><strong>In simple words:</strong> Verification officers check every uploaded document, request re-upload when something is unclear, and record every decision in the audit log.</p>
   <table>
-    <thead><tr><th>Step</th><th>Action / What to Click</th><th>Who Performs</th><th>Sidebar Tab &amp; Sub-Tab</th></tr></thead>
+    <thead><tr><th>Step</th><th>What Happens</th><th>Who Performs</th><th>Where to Go in the Menu</th></tr></thead>
     <tbody>
-      <tr><td>1</td><td>Upload docs on W1 Holding form; if marked <code>Resubmission Requested</code>, click <strong>Re-upload Doc</strong>.</td><td><span class="badge badge-cit">Citizen / Applicant</span></td><td>Property &amp; Holding (W1) → <em>W1 Holding Applications</em></td></tr>
-      <tr><td>2</td><td>Click <strong>Verify</strong>, <strong>Reject</strong>, or <strong>Resubmit</strong> with remarks; audit log records every status change.</td><td><span class="badge badge-off">Verification Officer</span></td><td>Property &amp; Holding (W1) → <em>W1 Holding Applications</em></td></tr>
+      <tr><td>1</td><td>The applicant uploads supporting documents on the Holding or Mutation form; if a document is marked Resubmission Requested, the applicant clicks Re-upload Document.</td><td><span class="badge badge-cit">Citizen or Applicant</span></td><td>Property and Holding, then Holding Applications</td></tr>
+      <tr><td>2</td><td>The Verification Officer clicks Verify, Reject, or Resubmit with remarks; every status change is saved in the permanent audit log.</td><td><span class="badge badge-off">Verification Officer</span></td><td>Property and Holding, then Holding Applications</td></tr>
     </tbody>
   </table>
 </div>
 
 <div class="flow-card">
-  <div class="flow-title"><span>Flow 11 — Door-to-Door Field Collection (W11)</span><span class="flow-route">Recovery &amp; Legal (W5/W11)</span></div>
+  <div class="flow-title"><span>Flow 11 — Door-to-Door Field Collection</span><span class="flow-route">Recovery and Legal</span></div>
+  <p class="flow-summary"><strong>In simple words:</strong> Revenue officers assign ward visit routes to field collectors, collectors take payments on a mobile Point of Sale device, and Finance matches the daily collection.</p>
   <table>
-    <thead><tr><th>Step</th><th>Action / What to Click</th><th>Who Performs</th><th>Sidebar Tab &amp; Sub-Tab</th></tr></thead>
+    <thead><tr><th>Step</th><th>What Happens</th><th>Who Performs</th><th>Where to Go in the Menu</th></tr></thead>
     <tbody>
-      <tr><td>1</td><td>Click <strong>Assign Collector Route</strong> dialog → pick Ward &amp; target house visits.</td><td><span class="badge badge-off">Revenue Officer</span></td><td>Recovery &amp; Legal (W5/W11) → <em>Door-to-Door Collection</em></td></tr>
-      <tr><td>2</td><td>On mobile phone simulator, click <strong>Collect &amp; QR Receipt</strong> (Field POS) or notice icon to serve paper notice.</td><td><span class="badge badge-off">Field Collector</span></td><td>Recovery &amp; Legal (W5/W11) → <em>Door-to-Door Collection</em></td></tr>
-      <tr><td>3</td><td>Click <strong>Match Collection (Finance Officer)</strong> on the daily route report.</td><td><span class="badge badge-off">Finance Officer</span></td><td>Recovery &amp; Legal (W5/W11) → <em>Door-to-Door Collection</em></td></tr>
+      <tr><td>1</td><td>The Revenue Officer opens the route assignment form, selects a ward and target house visits, and assigns the route to a Field Collector.</td><td><span class="badge badge-off">Revenue Officer</span></td><td>Recovery and Legal, then Door-to-Door Collection</td></tr>
+      <tr><td>2</td><td>On the mobile collector view, the Field Collector records a payment and issues a Quick Response Code receipt (or logs a paper notice served at the doorstep).</td><td><span class="badge badge-off">Field Collector</span></td><td>Recovery and Legal, then Door-to-Door Collection</td></tr>
+      <tr><td>3</td><td>The Finance Officer clicks Match Collection on the daily route report to reconcile field cash and digital receipts.</td><td><span class="badge badge-off">Finance Officer</span></td><td>Recovery and Legal, then Door-to-Door Collection</td></tr>
     </tbody>
   </table>
 </div>
 
 <div class="footer">
-  GMC-SRMS Complete End-to-End Flow Guide · Generated from Demo Codebase · All tax rates, penalties, SLAs &amp; external APIs are Demo/Mock values.
+  Guwahati Municipal Corporation Smart Revenue Management System · Complete Process Flow Guide · All tax rates, penalties, timelines, and external integrations shown are demonstration values.
 </div>
 
 </body>

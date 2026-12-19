@@ -54,7 +54,7 @@ const NAV_ITEMS = [
   { path: '/grievance-whatsapp', label: 'Grievance & WhatsApp', sub: 'W9 · 50 Tickets · Bot', icon: MessageSquare },
   { path: '/gis-survey', label: 'GIS & Survey (W12)', sub: 'Change Detection Tasks', icon: Map },
   { path: '/official-ai', label: 'Official AI', sub: 'Officials Only · Cited', icon: Bot },
-  { path: '/admin', label: 'Workflow & Audit Admin', sub: '§5 · API · W13 VAPT', icon: Settings2 },
+  { path: '/admin', label: 'Workflow & Audit Admin', sub: '§5 · API · Audit Trail', icon: Settings2 },
 ];
 
 const DEMO_STEPS = [

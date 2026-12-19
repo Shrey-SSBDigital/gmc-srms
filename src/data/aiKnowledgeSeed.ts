@@ -179,7 +179,7 @@ export const EXTENDED_KNOWLEDGE_ITEMS: KnowledgeItem[] = [
   },
   {
     id: 'KB-011',
-    title: 'Security Policy: India Data Residency, CERT-In Compliance & VAPT Access Control',
+    title: 'Security Policy: India Data Residency, CERT-In Compliance & Access Control',
     department: 'IT Cell & Security Audit',
     sourceRef: 'GMC-SRMS SOW §6.5 & §14.1',
     effectiveDate: '2026-04-01',
@@ -188,8 +188,8 @@ export const EXTENDED_KNOWLEDGE_ITEMS: KnowledgeItem[] = [
     status: 'PUBLISHED',
     approvedBy: 'Gitika Choudhury (Data Steward)',
     content:
-      'Per SOW §14.1, all production data, backups, AI logs, and replicas shall reside in India; lower environments cannot use production personal data without masking/tokenisation. Critical VAPT findings must be remediated within SLA under CERT-In guidelines. Detailed vulnerability payloads are restricted to Commissioner, System Admin, Legal Officer, and Data Steward.',
-    keywords: ['security', 'vapt', 'cert-in', 'audit', 'india', 'residency', 'encryption', 'waf', 'vulnerability'],
+      'Per SOW §14.1, all production data, backups, AI logs, and replicas shall reside in India; lower environments cannot use production personal data without masking/tokenisation. Critical findings must be remediated within SLA under CERT-In guidelines. Detailed vulnerability payloads are restricted to Commissioner, System Admin, Legal Officer, and Data Steward.',
+    keywords: ['security', 'cert-in', 'audit', 'india', 'residency', 'encryption', 'waf', 'vulnerability'],
   },
   {
     id: 'KB-012',
@@ -306,7 +306,7 @@ export const PROMPT_INVENTORY: PromptTemplateItem[] = [
     name: 'Call Centre Agent Context Guidance (§8)',
     version: 'v1.4',
     workflow: 'Call Centre Support',
-    guardrail: 'Provide SLA script + escalation path; mask restricted VAPT info',
+    guardrail: 'Provide SLA script + escalation path; mask restricted info',
     lastEvaluated: '2026-12-12',
   },
 ];
