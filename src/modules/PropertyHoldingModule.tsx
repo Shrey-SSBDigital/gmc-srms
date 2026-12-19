@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
+  Bot,
   Building,
   CheckCircle2,
   FileCheck2,
@@ -23,6 +24,7 @@ import { canRoleActOnStage, computeSlaStatus, getAvailableTransitions, getStageM
 import { Property } from '../types/srms';
 import { DemoValueBadge, QrCodeSvg, SectionHeader, StatusBadge, formatINR, getWardName, getZoneName } from '../components/SharedUi';
 import { FormModal } from '../components/FormModal';
+import { LeafletGisMap } from '../components/LeafletGisMap';
 
 export const PropertyHoldingModule: React.FC = () => {
   const navigate = useNavigate();
@@ -120,8 +122,21 @@ export const PropertyHoldingModule: React.FC = () => {
         subtitle="300 GIS-linked properties with parent/flat sub-units, effective-dated ownership history, duplicate merge review & W1 Holding workflow."
         sowRef="W1 & W10 · Property Master"
         right={
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <DemoValueBadge label="ARV Formula: Demo values" />
+            {policy.canUseOfficialAi && (
+              <button
+                type="button"
+                onClick={() =>
+                  navigate(
+                    `/official-ai?q=${encodeURIComponent('Scrutinise pending holding applications and check ARV eligibility rules in my scope')}&purpose=${encodeURIComponent('Case Scrutiny')}`
+                  )
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-50 border border-indigo-200 text-indigo-700 hover:bg-indigo-100 cursor-pointer"
+              >
+                <Bot className="w-3.5 h-3.5" /> Ask Official AI
+              </button>
+            )}
             {policy.canApplyHolding && (
               <button
                 onClick={() => {
@@ -317,6 +332,28 @@ export const PropertyHoldingModule: React.FC = () => {
                       <div className="text-[10px] text-slate-500 uppercase">GIS Coords</div>
                       <div className="font-mono text-[11px]">{selectedProp.gisLat}, {selectedProp.gisLng}</div>
                     </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                      <MapPin className="w-3.5 h-3.5 text-emerald-600" /> Parcel GIS Location (Leaflet · Google Maps)
+                    </div>
+                    <LeafletGisMap
+                      markers={[
+                        {
+                          id: selectedProp.gmcPid,
+                          lat: selectedProp.gisLat,
+                          lng: selectedProp.gisLng,
+                          title: selectedProp.gmcPid,
+                          subtitle: `${selectedProp.ownerName} · ${selectedProp.address}`,
+                          tone: 'emerald',
+                        },
+                      ]}
+                      center={[selectedProp.gisLat, selectedProp.gisLng]}
+                      zoom={16}
+                      focusedId={selectedProp.gmcPid}
+                      heightClass="h-44"
+                    />
                   </div>
 
                   {/* Effective-dated Ownership History (Never overwritten!) */}

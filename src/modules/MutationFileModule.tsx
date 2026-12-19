@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CheckCircle2, FolderKanban, Plus, RotateCcw, Scale, Search, X } from 'lucide-react';
+import { Bot, CheckCircle2, FolderKanban, Plus, RotateCcw, Scale, Search, X } from 'lucide-react';
 import { useSrms } from '../context/SrmsContext';
 import { getRolePolicy } from '../engine/rbac';
 import { canRoleActOnStage, computeSlaStatus, getAvailableTransitions, getStageMeta } from '../engine/workflowEngine';
@@ -129,8 +129,21 @@ export const MutationFileModule: React.FC = () => {
         subtitle="30 seeded mutations with Dharitree (ILRMS) & IGR Assam verification, legal exception routing, rollback trail, and QR certificates."
         sowRef="W4, W10 · File Tracking"
         right={
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <DemoValueBadge label="Mutation Fee ₹500 · SLA 30d (Demo)" />
+            {policy.canUseOfficialAi && (
+              <button
+                type="button"
+                onClick={() =>
+                  navigate(
+                    `/official-ai?q=${encodeURIComponent('Review mutation cases, disputed legal holds and file tracking rollback rules')}&purpose=${encodeURIComponent('Case Scrutiny')}`
+                  )
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-50 border border-indigo-200 text-indigo-700 hover:bg-indigo-100 cursor-pointer"
+              >
+                <Bot className="w-3.5 h-3.5" /> Ask Official AI
+              </button>
+            )}
             {policy.canApplyMutation && (
               <button
                 onClick={() => {

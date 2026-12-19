@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CalendarClock, CheckCircle2, FileSignature, Gavel, Info, Plus, Send, Smartphone, UserCheck } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Bot, CalendarClock, CheckCircle2, FileSignature, Gavel, Info, Plus, Send, Smartphone, UserCheck } from 'lucide-react';
 import { useSrms } from '../context/SrmsContext';
 import { WARDS } from '../data/seedData';
 import { computeExplainableRiskScore } from '../adapters/externalAdapters';
@@ -9,6 +10,7 @@ import { DemoValueBadge, SectionHeader, StatusBadge, formatINR, getWardName } fr
 import { FormModal } from '../components/FormModal';
 
 export const RecoveryLegalModule: React.FC = () => {
+  const navigate = useNavigate();
   const {
     persona,
     scopedProperties,
@@ -92,7 +94,24 @@ export const RecoveryLegalModule: React.FC = () => {
         title="Defaulter Recovery, Notice & Legal Workflow, and Door-to-Door Collection"
         subtitle="Explainable risk scoring (Revenue Officer) → Notice (Legal/Revenue) → Citizen Objection/Pay → Hearing & Order → Enforcement Wing; plus Route Assignment & Finance Matching."
         sowRef="W5 & W11"
-        right={<DemoValueBadge label="Explainable Risk + 1%/mo Late Fee (Demo)" />}
+        right={
+          <div className="flex items-center gap-2 flex-wrap">
+            <DemoValueBadge label="Explainable Risk + 1%/mo Late Fee (Demo)" />
+            {policy.canUseOfficialAi && (
+              <button
+                type="button"
+                onClick={() =>
+                  navigate(
+                    `/official-ai?q=${encodeURIComponent('Summarise high-risk defaulter notices, statutory recovery warrants and door-to-door collection routes in my scope')}&purpose=${encodeURIComponent('Dues & Reconciliation')}`
+                  )
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-50 border border-indigo-200 text-indigo-700 hover:bg-indigo-100 cursor-pointer"
+              >
+                <Bot className="w-3.5 h-3.5" /> Ask Official AI
+              </button>
+            )}
+          </div>
+        }
       />
 
       <div className="flex items-center gap-2 border-b border-slate-200 pb-2 flex-wrap">

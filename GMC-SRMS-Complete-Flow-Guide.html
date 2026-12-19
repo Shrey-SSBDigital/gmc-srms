@@ -138,7 +138,7 @@
   <h1>GMC-SRMS — Complete End-to-End Flow Guide</h1>
   <p>Guwahati Municipal Corporation · Smart Revenue Management System (Demo)</p>
   <div class="meta-bar">
-    <span class="meta-pill">16 End-to-End Flows</span>
+    <span class="meta-pill">11 End-to-End Flows</span>
     <span class="meta-pill">21 Login Personas (2 Citizens + 2 Businesses + 17 Officer Roles)</span>
     <span class="meta-pill">Pre-filled Tester Dialog Forms</span>
     <span class="meta-pill">Scoped Reset Test Users Button</span>
@@ -150,7 +150,7 @@
   <strong>How to Reset / Re-test Only the Demo Tester Accounts:</strong> Click the amber <strong>Reset Test Users</strong> button in the top header bar anytime. It resets <strong>only</strong> the 1 Citizen Demo Tester (<strong>Vikram Talukdar</strong> · <code>citizen2@demo.gmc</code>) and 1 Business Demo Tester (<strong>Rohan Das / Brahmaputra Mart</strong> · <code>business2@demo.gmc</code>) while keeping the static reference Citizen (<code>Aarav Mahanta</code>) &amp; Business (<code>Meera Agarwal</code>) intact. For a full city-wide reset, click <em>Reset Seed</em> at the bottom of the left sidebar.
 </div>
 
-<h2>Step-by-Step Guide — All 16 End-to-End Process Flows</h2>
+<h2>Step-by-Step Guide — All 11 End-to-End Process Flows</h2>
 
 <div class="flow-card">
   <div class="flow-title"><span>Flow 1 — New Holding Number (W1)</span><span class="flow-route">Property &amp; Holding (W1)</span></div>
@@ -217,7 +217,7 @@
   <table>
     <thead><tr><th>Step</th><th>Action / What to Click</th><th>Who Performs</th><th>Sidebar Tab &amp; Sub-Tab</th></tr></thead>
     <tbody>
-      <tr><td>1</td><td>Approve rates in Master Data first (see Flow 14).</td><td><span class="badge badge-off">Data Steward / Dept Head</span></td><td>Workflow &amp; Audit Admin → <em>Master Data</em></td></tr>
+      <tr><td>1</td><td>Approve rates in Master Data first.</td><td><span class="badge badge-off">Data Steward / Dept Head</span></td><td>Workflow &amp; Audit Admin → <em>Master Data</em></td></tr>
       <tr><td>2</td><td>Select Zone (or All Zones) + optional <strong>Surcharge %</strong> → click <strong>Preview Demand Roll</strong>.</td><td><span class="badge badge-off">Revenue Officer</span></td><td>Demand &amp; Recon (W2/W3) → <em>W2 Demand Roll</em></td></tr>
       <tr><td>3</td><td>Click <strong>Approve &amp; Issue Bulk Notices</strong> → dispatches mock SMS/Email/WhatsApp (check top-right bell).</td><td><span class="badge badge-off">Revenue / Commissioner</span></td><td>Demand &amp; Recon (W2/W3) → <em>W2 Demand Roll</em></td></tr>
       <tr><td>4</td><td><em>Revision:</em> Click <strong>Request Demand Revision</strong> dialog → Approver clicks <strong>Approve &amp; Apply</strong> or <strong>Reject</strong>.</td><td><span class="badge badge-off">Revenue / Commissioner</span></td><td>Demand &amp; Recon (W2/W3) → <em>W2 Demand Roll</em></td></tr>
@@ -282,63 +282,6 @@
       <tr><td>1</td><td>Click <strong>Assign Collector Route</strong> dialog → pick Ward &amp; target house visits.</td><td><span class="badge badge-off">Revenue Officer</span></td><td>Recovery &amp; Legal (W5/W11) → <em>Door-to-Door Collection</em></td></tr>
       <tr><td>2</td><td>On mobile phone simulator, click <strong>Collect &amp; QR Receipt</strong> (Field POS) or notice icon to serve paper notice.</td><td><span class="badge badge-off">Field Collector</span></td><td>Recovery &amp; Legal (W5/W11) → <em>Door-to-Door Collection</em></td></tr>
       <tr><td>3</td><td>Click <strong>Match Collection (Finance Officer)</strong> on the daily route report.</td><td><span class="badge badge-off">Finance Officer</span></td><td>Recovery &amp; Legal (W5/W11) → <em>Door-to-Door Collection</em></td></tr>
-    </tbody>
-  </table>
-</div>
-
-<div class="flow-card">
-  <div class="flow-title"><span>Flow 12 — File Tracking &amp; Rollback</span><span class="flow-route">Mutation &amp; Files (W4)</span></div>
-  <table>
-    <thead><tr><th>Step</th><th>Action / What to Click</th><th>Who Performs</th><th>Sidebar Tab &amp; Sub-Tab</th></tr></thead>
-    <tbody>
-      <tr><td>1</td><td>Search by <code>FTN-*</code>, PID, Case ID or Applicant; monitor SLA timers across all W1 &amp; W4 files.</td><td><span class="badge badge-off">All Officers</span></td><td>Mutation &amp; Files (W4) → <em>Unified File Tracking</em></td></tr>
-      <tr><td>2</td><td>Click <strong>Escalate Late Files (System)</strong> to flag overdue files; rollback on any file preserves history.</td><td><span class="badge badge-sys">System</span> / <span class="badge badge-off">Officers</span></td><td>Mutation &amp; Files (W4) → <em>Unified File Tracking</em></td></tr>
-    </tbody>
-  </table>
-</div>
-
-<div class="flow-card">
-  <div class="flow-title"><span>Flow 13 — Property Survey &amp; GIS Change Detection (W12)</span><span class="flow-route">GIS &amp; Survey (W12)</span></div>
-  <table>
-    <thead><tr><th>Step</th><th>Action / What to Click</th><th>Who Performs</th><th>Sidebar Tab &amp; Sub-Tab</th></tr></thead>
-    <tbody>
-      <tr><td>1</td><td>Click <strong>+ Survey Area &amp; Flag Change (GIS Cell)</strong> dialog → submit pre-filled change task.</td><td><span class="badge badge-off">GIS Officer</span></td><td>GIS &amp; Survey (W12)</td></tr>
-      <tr><td>2</td><td>Click <strong>Verify on Site (RI / Ward)</strong>.</td><td><span class="badge badge-off">Ward Officer / RI</span></td><td>GIS &amp; Survey (W12)</td></tr>
-      <tr><td>3</td><td>Click <strong>Revise Assessment (Assessment Officer)</strong> (or <strong>Dismiss</strong>) — never auto-revised.</td><td><span class="badge badge-off">Assessment Officer</span></td><td>GIS &amp; Survey (W12)</td></tr>
-    </tbody>
-  </table>
-</div>
-
-<div class="flow-card">
-  <div class="flow-title"><span>Flow 14 — Master Data Change</span><span class="flow-route">Workflow &amp; Audit Admin</span></div>
-  <table>
-    <thead><tr><th>Step</th><th>Action / What to Click</th><th>Who Performs</th><th>Sidebar Tab &amp; Sub-Tab</th></tr></thead>
-    <tbody>
-      <tr><td>1</td><td>Click <strong>Propose Rate / Rule Change</strong> dialog → edit Road Cat A rate (e.g. ₹4.5) &amp; effective date → submit DRAFT.</td><td><span class="badge badge-off">Data Steward</span></td><td>Workflow &amp; Audit Admin → <em>Master Data</em></td></tr>
-      <tr><td>2</td><td>Click <strong>Approve &amp; Publish (Dept Head)</strong> → immediately updates ARV calculator across app.</td><td><span class="badge badge-off">Revenue / Commissioner</span></td><td>Workflow &amp; Audit Admin → <em>Master Data</em></td></tr>
-    </tbody>
-  </table>
-</div>
-
-<div class="flow-card">
-  <div class="flow-title"><span>Flow 15 — Security Audit (W13 VAPT)</span><span class="flow-route">Workflow &amp; Audit Admin</span></div>
-  <table>
-    <thead><tr><th>Step</th><th>Action / What to Click</th><th>Who Performs</th><th>Sidebar Tab &amp; Sub-Tab</th></tr></thead>
-    <tbody>
-      <tr><td>1</td><td>Click <strong>Log VAPT Finding</strong> dialog → submit finding with severity (starts <code>Open</code>).</td><td><span class="badge badge-off">Security Auditor / Admin</span></td><td>Workflow &amp; Audit Admin → <em>W13 Security Audit</em></td></tr>
-      <tr><td>2</td><td>Click <strong>Assign Fix (System Admin)</strong> → then <strong>Fix (IT Cell)</strong> → then <strong>Retest &amp; Close (Auditor)</strong>.</td><td><span class="badge badge-off">Admin / IT / Auditor</span></td><td>Workflow &amp; Audit Admin → <em>W13 Security Audit</em></td></tr>
-    </tbody>
-  </table>
-</div>
-
-<div class="flow-card">
-  <div class="flow-title"><span>Flow 16 — Officials-Only AI Assistant (§8)</span><span class="flow-route">Official AI (§8)</span></div>
-  <table>
-    <thead><tr><th>Step</th><th>Action / What to Click</th><th>Who Performs</th><th>Sidebar Tab &amp; Sub-Tab</th></tr></thead>
-    <tbody>
-      <tr><td>1</td><td>Blocked completely for Citizen &amp; Business roles. Official enters text or clicks <strong>Voice</strong> → <strong>Ask</strong> or <strong>Draft Note</strong>.</td><td><span class="badge badge-off">Any MFA Official</span></td><td>Official AI (§8) → <em>Official AI Assistant</em></td></tr>
-      <tr><td>2</td><td>System checks role/ward scope &amp; returns source-cited answer with effective date (logs to audit trail).</td><td><span class="badge badge-sys">System (Auto)</span></td><td>Official AI (§8) → <em>Official AI Assistant</em></td></tr>
-      <tr><td>3</td><td>Click <strong>Confirm Review Before Use</strong> before relying on draft note.</td><td><span class="badge badge-off">Any MFA Official</span></td><td>Official AI (§8) → <em>Official AI Assistant</em></td></tr>
     </tbody>
   </table>
 </div>

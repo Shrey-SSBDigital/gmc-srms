@@ -27,6 +27,7 @@ import {
   Zone,
 } from '../types/srms';
 import { calculateArvAndTax, computeExplainableRiskScore } from '../adapters/externalAdapters';
+import { EXTENDED_KNOWLEDGE_ITEMS } from './aiKnowledgeSeed';
 
 export const PERSONAS: Persona[] = [
   {
@@ -1356,45 +1357,45 @@ export const INITIAL_MASTER_DATA: MasterDataVersion[] = [
 export const INITIAL_KNOWLEDGE_BASE: KnowledgeItem[] = [
   {
     id: 'KB-001',
-    title: 'SOP: ARV Property Tax Formula & Human Approval Rule',
+    title: 'SOP: ARV Property Tax Formula, GMC Act Sec. 150 & Human Approval Rule',
     department: 'Assessment & Revenue Branch',
-    sourceRef: 'GMC/REV/SOP-2026/01',
+    sourceRef: 'GMC Act 1971 (Sec. 150) · GMC/REV/SOP-2026/01',
     effectiveDate: '2026-04-01',
     expiryDate: '2027-03-31',
-    version: 1,
+    version: 2,
     status: 'PUBLISHED',
     approvedBy: 'Gitika Choudhury (Data Steward)',
     content:
-      'ARV is computed as Built-up Area × Monthly Rate (A ₹4, B ₹3, C ₹2) × 12 × Usage (Res 1.0, Com 2.0, Ind 1.5) × Construction (RCC 1.0, Semi-pucca 0.8, Kutcha 0.6) × Age (<10y 1.0, 10–25y 0.9, >25y 0.8). Annual tax is 12% of ARV plus ₹600 SWM charge (Demo values). Every assessment revision or GIS change task must be confirmed by an officer.',
-    keywords: ['arv', 'tax', 'formula', 'road', 'usage', 'construction', 'age', 'human', 'gis'],
+      'Per GMC Act 1971 Sec. 150 and gmcpropertytax.com assessment norms, ARV is computed in SRMS as Built-up Area × Monthly Rate (A ₹4, B ₹3, C ₹2) × 12 × Usage (Res 1.0, Com 2.0, Ind 1.5) × Construction (RCC 1.0, Semi-pucca 0.8, Kutcha 0.6) × Age (<10y 1.0, 10–25y 0.9, >25y 0.8). Annual tax is 12% of ARV plus ₹600 SWM charge (Demo values). Every assessment revision or GIS change task must be confirmed by an officer.',
+    keywords: ['arv', 'tax', 'formula', 'road', 'usage', 'construction', 'age', 'human', 'gis', '150', 'gmcpropertytax'],
   },
   {
     id: 'KB-002',
-    title: 'SOP: Mutation Workflow, Rollback & Effective-Dated History',
+    title: 'SOP: Mutation (Pang Xomprotibortan), Rollback & Effective-Dated History',
     department: 'Mutation Cell & Legal Cell',
-    sourceRef: 'GMC/MUT/CIR-2026/04',
+    sourceRef: 'GMC/MUT/CIR-2026/04 · Pang Xomprotibortan',
     effectiveDate: '2026-04-01',
     expiryDate: '2027-03-31',
-    version: 1,
+    version: 2,
     status: 'PUBLISHED',
     approvedBy: 'Gitika Choudhury (Data Steward)',
     content:
-      'Mutation fee is ₹500 (Demo value). Circle Officer checks Dharitree (ILRMS) and IGR Assam. Disputed properties or ownership mismatches route to Legal Cell for hearing. Rolling back a file adds a new immutable audit entry and never deletes history. Approved mutations append an effective-dated ownership record without overwriting prior owners.',
-    keywords: ['mutation', 'rollback', 'dharitree', 'igr', 'disputed', 'legal', 'ownership', 'history'],
+      'GMC Property Mutation (Pang Xomprotibortan) fee is ₹500 (Demo value). Circle Officer checks Dharitree (ILRMS) and IGR Assam. Disputed properties or ownership mismatches route to Legal Cell for hearing. Rolling back a file adds a new immutable audit entry and never deletes history. Approved mutations append an effective-dated ownership record without overwriting prior owners.',
+    keywords: ['mutation', 'rollback', 'dharitree', 'igr', 'disputed', 'legal', 'ownership', 'history', 'pang', 'xomprotibortan'],
   },
   {
     id: 'KB-003',
-    title: 'SOP: Trade Licence Penalties & Mobile Evidence Standard',
-    department: 'Trade Licence Cell',
-    sourceRef: 'GMC/TL/SOP-2026/07',
+    title: 'SOP: Trade Licence (gmconline.in), Hoardings (gmc-guwahati.com) & Penalties',
+    department: 'Trade Licence & Hoarding Cell',
+    sourceRef: 'GMC/TL/SOP-2026/07 · gmconline.in / gmc-guwahati.com',
     effectiveDate: '2026-04-01',
     expiryDate: '2027-03-31',
-    version: 1,
+    version: 2,
     status: 'PUBLISHED',
     approvedBy: 'Gitika Choudhury (Data Steward)',
     content:
-      'Demo penalties: No trade licence ₹5,000; Expired ₹2,000 + ₹50/day; Suspended but operating ₹10,000; Unauthorised hoarding ₹10,000 + removal charge. Inspectors must record GPS, timestamp, watermarked photo, and officer confirmation before issuing e-signed notices. Target ≥95% closed field tasks with complete evidence.',
-    keywords: ['trade', 'penalty', 'hoarding', 'expired', 'suspended', 'evidence', 'gps', 'photo'],
+      'Trade Licences are issued on gmconline.in against a valid GMC Holding No; Hoardings are regulated via gmc-guwahati.com. Demo penalties: No trade licence ₹5,000; Expired ₹2,000 + ₹50/day; Suspended but operating ₹10,000; Unauthorised hoarding ₹10,000 + removal charge (20% p.a. interest on overdue renewals; ₹5,000 anti-defacement spot fine). Inspectors must record GPS, timestamp, watermarked photo, and officer confirmation before issuing e-signed notices.',
+    keywords: ['trade', 'penalty', 'hoarding', 'expired', 'suspended', 'evidence', 'gps', 'photo', 'gmconline', 'gmc-guwahati'],
   },
   {
     id: 'KB-004',
@@ -1410,6 +1411,7 @@ export const INITIAL_KNOWLEDGE_BASE: KnowledgeItem[] = [
       'KPI targets: ≥99% demand coverage of verified holdings, ≥99.5% auto-reconciliation within 1 working day, ≥90% grievances resolved within SLA (7 days), ≥99.9% availability, and 0 critical vulnerabilities past remediation SLA.',
     keywords: ['reconciliation', 'kpi', 'target', '99.5', '99%', 'grievance', 'sla', 'vulnerability'],
   },
+  ...EXTENDED_KNOWLEDGE_ITEMS,
 ];
 
 export const INITIAL_CALL_CENTRE: CallCentreTicket[] = [

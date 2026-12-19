@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Headphones, MessageCircle, Plus, Send, ShieldCheck } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Bot, Headphones, MessageCircle, Plus, Send, ShieldCheck } from 'lucide-react';
 import { useSrms } from '../context/SrmsContext';
 import { WARDS } from '../data/seedData';
 import { getRolePolicy } from '../engine/rbac';
@@ -15,6 +16,7 @@ interface ChatMsg {
 }
 
 export const GrievanceWhatsAppModule: React.FC = () => {
+  const navigate = useNavigate();
   const {
     persona,
     properties,
@@ -413,7 +415,22 @@ export const GrievanceWhatsAppModule: React.FC = () => {
           {/* Agent Context-Aware Knowledge Assist */}
           <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-2.5 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="font-bold text-slate-900 text-sm">Agent Knowledge Assist (Approved SOPs &amp; Rules)</h3>
+              <div className="flex items-center gap-2">
+                <h3 className="font-bold text-slate-900 text-sm">Agent Knowledge Assist (Approved SOPs &amp; Rules)</h3>
+                {policy.canUseOfficialAi && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      navigate(
+                        `/official-ai?q=${encodeURIComponent('Give Call Centre agent guidance on active tickets, service SLAs and grievance escalation')}&purpose=${encodeURIComponent('Call Centre Support')}`
+                      )
+                    }
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-700 hover:bg-indigo-100 text-[11px] font-semibold cursor-pointer"
+                  >
+                    <Bot className="w-3.5 h-3.5" /> Official AI Agent Assist (§13)
+                  </button>
+                )}
+              </div>
               <input
                 value={kbQuery}
                 onChange={(e) => setKbQuery(e.target.value)}

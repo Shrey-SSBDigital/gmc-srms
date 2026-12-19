@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { CheckCircle2, Layers, MapPin, Plus, ShieldAlert, XCircle } from 'lucide-react';
 import { useSrms } from '../context/SrmsContext';
-import { WARDS } from '../data/seedData';
 import { getRolePolicy } from '../engine/rbac';
 import { GisChangeTask } from '../types/srms';
 import { SectionHeader, StatusBadge, formatINR, getWardName } from '../components/SharedUi';
 import { FormModal } from '../components/FormModal';
+import { GisMapMarker, LeafletGisMap } from '../components/LeafletGisMap';
 
 export const GisSurveyModule: React.FC = () => {
   const { persona, gisTasks, properties, hoardings, createSurveyChangeTask, verifySurveySite, confirmGisChangeTask } = useSrms();
@@ -16,6 +16,46 @@ export const GisSurveyModule: React.FC = () => {
   const [desc, setDesc] = useState('New rooftop commercial floor detected (+600 sq ft)');
   const [newSqFt, setNewSqFt] = useState(2400);
   const [showSurveyModal, setShowSurveyModal] = useState(false);
+  const [focusedTaskId, setFocusedTaskId] = useState<string | undefined>(undefined);
+
+  const mapMarkers = useMemo<GisMapMarker[]>(() => {
+    const propByPid = new Map(properties.map((p) => [p.gmcPid, p]));
+    const taskMarkers: GisMapMarker[] = gisTasks.map((t, idx) => {
+      const prop = propByPid.get(t.gmcPid);
+      const lat = prop?.gisLat ?? 26.1542 + idx * 0.004;
+      const lng = prop?.gisLng ?? 91.7342 + idx * 0.005;
+      const isFlagged = t.status === 'Flagged by GIS' || t.status === 'Site Verified (RI)';
+      return {
+        id: t.id,
+        lat,
+        lng,
+        title: `${t.id} · ${t.gmcPid}`,
+        subtitle: `${t.detectedChange} (${t.status})`,
+        tone: t.status === 'Confirmed & Assessment Revised' ? 'emerald' : t.status === 'Dismissed' ? 'sky' : 'rose',
+        pulse: isFlagged,
+      };
+    });
+
+    const hoardingMarkers: GisMapMarker[] = hoardings.slice(0, 12).map((h) => ({
+      id: `hoard-${h.gmcHid}`,
+      lat: h.gisLat,
+      lng: h.gisLng,
+      title: `Hoarding ${h.gmcHid}`,
+      subtitle: `${h.agencyName} · ${h.location}`,
+      tone: h.status === 'Unauthorised Flagged' || h.status === 'Notice Issued' ? 'amber' : 'indigo',
+    }));
+
+    const samplePropMarkers: GisMapMarker[] = properties.slice(0, 18).map((p) => ({
+      id: `prop-${p.gmcPid}`,
+      lat: p.gisLat,
+      lng: p.gisLng,
+      title: p.gmcPid,
+      subtitle: `${p.ownerName} · ${getWardName(p.wardId)}`,
+      tone: 'emerald',
+    }));
+
+    return [...samplePropMarkers, ...hoardingMarkers, ...taskMarkers];
+  }, [gisTasks, properties, hoardings]);
 
   return (
     <div className="space-y-5">
@@ -41,25 +81,22 @@ export const GisSurveyModule: React.FC = () => {
               </h3>
               <StatusBadge label="300 Parcels Geo-Tagged" tone="emerald" />
             </div>
-            <svg viewBox="0 0 360 220" className="w-full h-52 rounded-xl bg-slate-900 border border-slate-800">
-              <path d="M0,36 Q100,18 200,32 T360,24 L360,0 L0,0 Z" fill="#0ea5e9" fillOpacity="0.28" />
-              <text x="12" y="18" fill="#7dd3fc" fontSize="9" fontFamily="monospace">Brahmaputra North Channel</text>
-              {WARDS.map((w, idx) => {
-                const x = 30 + (idx % 6) * 58;
-                const y = idx < 6 ? 88 : 165;
-                return (
-                  <g key={w.id}>
-                    <rect x={x - 20} y={y - 18} width="44" height="36" rx="6" fill="#1e293b" stroke="#334155" />
-                    <circle cx={x} cy={y} r="4" fill="#34d399" />
-                    <text x={x + 2} y={y + 14} textAnchor="middle" fill="#cbd5e1" fontSize="8">W{w.number}</text>
-                  </g>
-                );
-              })}
-              <circle cx="30" cy="88" r="10" fill="none" stroke="#f43f5e" strokeWidth="1.5" strokeDasharray="3 2" />
-            </svg>
+            <LeafletGisMap
+              markers={mapMarkers}
+              center={[26.1542, 91.7342]}
+              zoom={13}
+              focusedId={focusedTaskId}
+              heightClass="h-64"
+              defaultLayer="satellite"
+              onMarkerClick={(id) => {
+                if (gisTasks.some((t) => t.id === id)) {
+                  setFocusedTaskId(id);
+                }
+              }}
+            />
             <div className="text-[11px] text-slate-500 flex justify-between">
-              <span>{properties.length} property parcels</span>
-              <span>{hoardings.length} hoarding pins</span>
+              <span>{properties.length} property parcels · {hoardings.length} hoarding pins</span>
+              <span className="text-indigo-600 font-medium">Click a task to locate on map</span>
             </div>
           </div>
 
@@ -117,8 +154,17 @@ export const GisSurveyModule: React.FC = () => {
                   tone={t.status === 'Confirmed & Assessment Revised' ? 'emerald' : t.status === 'Dismissed' ? 'slate' : t.status === 'Site Verified (RI)' ? 'indigo' : 'amber'}
                 />
               </div>
-              <div className="font-bold text-slate-900 text-sm flex items-center gap-1.5">
-                <MapPin className="w-4 h-4 text-rose-500" /> {t.detectedChange}
+              <div className="font-bold text-slate-900 text-sm flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5">
+                  <MapPin className="w-4 h-4 text-rose-500" /> {t.detectedChange}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setFocusedTaskId(t.id)}
+                  className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 cursor-pointer shrink-0"
+                >
+                  Locate on Map
+                </button>
               </div>
               <div className="grid grid-cols-3 gap-2">
                 <div className="p-2 rounded bg-slate-50"><div className="text-[10px] text-slate-500">Current Area</div><div className="font-bold">{t.currentSqFt} sq ft</div></div>

@@ -130,6 +130,18 @@ function buildInitialState(): PersistedState {
   };
 }
 
+function mergeKnowledgeBase(saved: KnowledgeItem[] | undefined): KnowledgeItem[] {
+  const byId = new Map<string, KnowledgeItem>();
+  (saved ?? []).forEach((k) => byId.set(k.id, k));
+  INITIAL_KNOWLEDGE_BASE.forEach((seed) => {
+    const existing = byId.get(seed.id);
+    if (!existing || seed.version > existing.version) {
+      byId.set(seed.id, seed);
+    }
+  });
+  return Array.from(byId.values());
+}
+
 function loadInitialState(): PersistedState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -139,6 +151,7 @@ function loadInitialState(): PersistedState {
     return {
       ...parsed,
       demandRevisions: parsed.demandRevisions ?? INITIAL_DEMAND_REVISIONS,
+      knowledgeBase: mergeKnowledgeBase(parsed.knowledgeBase),
     };
   } catch {
     return buildInitialState();
@@ -296,7 +309,13 @@ interface SrmsContextValue extends PersistedState {
   approveOrRollbackMasterData: (id: string, status: 'APPROVED' | 'ARCHIVED') => void;
   updateKnowledgeItemStatus: (id: string, status: KnowledgeItem['status']) => void;
   addKnowledgeItem: (title: string, department: string, sourceRef: string, content: string, keywords: string[]) => void;
-  logAiQuery: (question: string, citedIds: string[], draftNote?: string) => void;
+  logAiQuery: (
+    question: string,
+    citedIds: string[],
+    draftNote?: string,
+    meta?: { purpose?: string; workflow?: string; refused?: boolean; latencyMs?: number }
+  ) => void;
+  escalateAiQuery: (question: string, reason: string) => void;
 }
 
 const SrmsContext = createContext<SrmsContextValue | null>(null);
@@ -2304,7 +2323,7 @@ export const SrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     showToast(`Drafted ${item.id} (requires Knowledge Approver publish).`);
   };
 
-  const logAiQuery: SrmsContextValue['logAiQuery'] = (question, citedIds, draftNote) => {
+  const logAiQuery: SrmsContextValue['logAiQuery'] = (question, citedIds, draftNote, meta) => {
     setState((prev) => ({
       ...prev,
       auditLogs: appendAudit(prev.auditLogs, {
@@ -2313,10 +2332,26 @@ export const SrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         actorId: persona?.id ?? '',
         actorName: persona?.name ?? '',
         actorRole: persona?.roleLabel ?? '',
-        action: draftNote ? 'AI_DRAFT_NOTE' : 'OFFICIAL_AI_QUERY',
-        remarks: `Query: "${question.slice(0, 70)}" | Sources: ${citedIds.join(', ') || 'None'}${draftNote ? ' | Draft note generated for officer review' : ''}`,
+        action: meta?.refused ? 'AI_GROUNDED_REFUSAL' : draftNote ? 'AI_DRAFT_NOTE' : 'OFFICIAL_AI_QUERY',
+        remarks: `Query: "${question.slice(0, 70)}" | Sources: ${citedIds.join(', ') || 'None'}${meta?.purpose ? ` | Purpose: ${meta.purpose}` : ''}${meta?.workflow ? ` | Workflow: ${meta.workflow}` : ''}${typeof meta?.latencyMs === 'number' ? ` | ${meta.latencyMs}ms` : ''}${draftNote ? ' | Draft generated for officer review' : ''}`,
       }),
     }));
+  };
+
+  const escalateAiQuery: SrmsContextValue['escalateAiQuery'] = (question, reason) => {
+    setState((prev) => ({
+      ...prev,
+      auditLogs: appendAudit(prev.auditLogs, {
+        entityType: 'AI_QUERY',
+        entityId: `AI-ESC-${Date.now().toString().slice(-4)}`,
+        actorId: persona?.id ?? '',
+        actorName: persona?.name ?? '',
+        actorRole: persona?.roleLabel ?? '',
+        action: 'AI_ESCALATED_TO_OFFICER',
+        remarks: `Escalated AI query "${question.slice(0, 65)}" · Reason: ${reason}`,
+      }),
+    }));
+    showToast('AI query escalated to Senior Officer / Knowledge Approver in audit log.');
   };
 
   return (
@@ -2391,6 +2426,7 @@ export const SrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         updateKnowledgeItemStatus,
         addKnowledgeItem,
         logAiQuery,
+        escalateAiQuery,
       }}
     >
       {children}
