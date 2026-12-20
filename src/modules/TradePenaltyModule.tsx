@@ -63,7 +63,7 @@ export const TradePenaltyModule: React.FC<{ fixedTab?: 'smart_penalty' | 'trade_
     () => {
       const ownTlNos = new Set(scopedTradeLicences.map((t) => t.tlNo));
       return penalties.filter(
-        (p) => matchesSelfBusiness([p.businessName]) || ownTlNos.has(p.tlNo)
+        (p) => matchesSelfBusiness([p.establishmentName, p.ownerName]) || (p.tlNo ? ownTlNos.has(p.tlNo) : false)
       );
     },
     [penalties, scopedTradeLicences, isSelfScope, persona?.name]
