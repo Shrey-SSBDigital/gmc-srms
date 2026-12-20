@@ -31,7 +31,7 @@ export const StatusBadge: React.FC<{
     slate: 'bg-slate-100 text-slate-700 border-slate-200',
   };
   return (
-    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border ${tones[tone]}`}>
+    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${tones[tone]}`}>
       {label}
     </span>
   );
@@ -89,17 +89,17 @@ export const SectionHeader: React.FC<{
   sowRef?: string;
   right?: React.ReactNode;
 }> = ({ title, subtitle, sowRef, right }) => (
-  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-200">
+  <div className="bg-white rounded-2xl border border-slate-200/90 border-l-4 border-l-indigo-600 px-5 py-4 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
     <div>
-      <div className="flex items-center gap-2 flex-wrap">
-        <h2 className="text-xl font-bold text-slate-900 tracking-tight">{title}</h2>
+      <div className="flex items-center gap-2.5 flex-wrap">
+        <h2 className="text-xl font-extrabold text-slate-900 tracking-tight">{title}</h2>
         {sowRef && (
-          <span className="px-2 py-0.5 text-[11px] font-semibold rounded bg-indigo-50 text-indigo-700 border border-indigo-200">
+          <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-gradient-to-r from-indigo-50 to-sky-50 text-indigo-700 border border-indigo-200/80">
             {sowRef}
           </span>
         )}
       </div>
-      <p className="text-sm text-slate-600 mt-0.5">{subtitle}</p>
+      <p className="text-xs sm:text-sm text-slate-600 mt-1">{subtitle}</p>
     </div>
     {right && <div className="flex items-center gap-2 flex-wrap">{right}</div>}
   </div>

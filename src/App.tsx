@@ -128,23 +128,28 @@ const AuthenticatedShell: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   return (
-    <div className="min-h-screen flex bg-slate-50 text-slate-900">
+    <div className="min-h-screen flex bg-gradient-to-br from-slate-50 via-indigo-50/25 to-emerald-50/20 text-slate-900">
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 h-screen lg:sticky lg:top-0 lg:h-screen shrink-0 bg-slate-900 text-slate-100 flex flex-col transition-transform lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 w-64 h-screen lg:sticky lg:top-0 lg:h-screen shrink-0 bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 border-r border-slate-800/80 text-slate-100 flex flex-col transition-transform lg:translate-x-0 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="px-4 py-4 border-b border-slate-800 flex items-center justify-between shrink-0">
-          <button onClick={() => navigate(policy.homeRoute)} className="text-left cursor-pointer">
-            <div className="text-[10px] font-bold uppercase tracking-widest text-emerald-400">Guwahati Municipal Corp.</div>
-            <div className="text-base font-extrabold tracking-tight text-white">GMC-SRMS</div>
+        <div className="px-4 py-4 border-b border-slate-800/80 flex items-center justify-between shrink-0 bg-slate-950/60">
+          <button onClick={() => navigate(policy.homeRoute)} className="text-left cursor-pointer flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-emerald-500 flex items-center justify-center text-white font-black text-xs shadow-md shadow-indigo-950/60 shrink-0">
+              G
+            </div>
+            <div>
+              <div className="text-[10px] font-bold uppercase tracking-widest text-emerald-400">Guwahati Municipal Corp.</div>
+              <div className="text-sm font-extrabold tracking-tight text-white leading-tight">GMC-SRMS</div>
+            </div>
           </button>
           <button onClick={() => setSidebarOpen(false)} className="lg:hidden text-slate-400 hover:text-white cursor-pointer">
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <nav className="flex-1 min-h-0 p-3 space-y-1 overflow-y-auto">
+        <nav className="flex-1 min-h-0 p-3 space-y-1 overflow-y-auto sidebar-scroll">
           <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
             Permitted for {persona.roleLabel}
           </div>
@@ -158,8 +163,10 @@ const AuthenticatedShell: React.FC<{ children: React.ReactNode }> = ({ children 
                   navigate(item.path);
                   setSidebarOpen(false);
                 }}
-                className={`w-full text-left px-3 py-2 rounded-xl flex items-center justify-between gap-2 transition cursor-pointer ${
-                  active ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                className={`w-full text-left px-3 py-2 rounded-xl flex items-center justify-between gap-2 transition-all cursor-pointer ${
+                  active
+                    ? 'bg-gradient-to-r from-indigo-600 to-indigo-500 text-white shadow-md shadow-indigo-950/50 ring-1 ring-indigo-400/30'
+                    : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
                 }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -202,7 +209,7 @@ const AuthenticatedShell: React.FC<{ children: React.ReactNode }> = ({ children 
       </aside>
 
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-30 bg-white border-b border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+        <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shadow-sm">
           <div className="flex items-center gap-2">
             <button onClick={() => setSidebarOpen(true)} className="lg:hidden p-1.5 rounded-lg border border-slate-200 text-slate-700 cursor-pointer">
               <Menu className="w-4 h-4" />
@@ -282,7 +289,7 @@ const AuthenticatedShell: React.FC<{ children: React.ReactNode }> = ({ children 
           </div>
         </header>
 
-        <div className="bg-indigo-50/60 border-b border-indigo-100 px-4 py-1.5 text-[11px] text-indigo-900 flex flex-wrap items-center justify-between gap-2">
+        <div className="bg-gradient-to-r from-indigo-600/10 via-sky-500/10 to-emerald-500/10 border-b border-indigo-100/80 px-4 py-1.5 text-[11px] text-indigo-950 flex flex-wrap items-center justify-between gap-2">
           <span>
             <strong>{persona.name}</strong> ({persona.roleLabel} · {persona.department}) — {persona.responsibilities[0]}
           </span>
