@@ -7,6 +7,8 @@ import { getRolePolicy } from '../engine/rbac';
 import { HoardingLicence, PenaltyCase, TradeLicence } from '../types/srms';
 import { DemoValueBadge, QrCodeSvg, SectionHeader, StatusBadge, formatINR, getWardName } from '../components/SharedUi';
 import { FormModal } from '../components/FormModal';
+import { UpiQrPaymentBox } from '../components/UpiQrPaymentBox';
+import { TablePagination } from '../components/TablePagination';
 
 const TL_CATEGORIES = [
   { label: 'Retail General', fee: 1000 },
@@ -16,7 +18,7 @@ const TL_CATEGORIES = [
   { label: 'Wholesale Depot', fee: 5000 },
 ];
 
-export const TradePenaltyModule: React.FC = () => {
+export const TradePenaltyModule: React.FC<{ fixedTab?: 'smart_penalty' | 'trade_licences' | 'hoardings' }> = ({ fixedTab }) => {
   const navigate = useNavigate();
   const {
     persona,
@@ -37,6 +39,40 @@ export const TradePenaltyModule: React.FC = () => {
   } = useSrms();
 
   const policy = getRolePolicy(persona?.roleId);
+  const isSelfScope = persona?.scope === 'self';
+
+  const matchesSelfBusiness = (fields: (string | undefined)[]) => {
+    if (!isSelfScope) return true;
+    const raw = (persona?.name ?? '').toLowerCase();
+    const shortName = raw.split('(')[0].trim();
+    const bizName = raw.includes('(') ? raw.split('(')[1].replace(')', '').trim() : '';
+    const joined = fields.filter(Boolean).join(' ').toLowerCase();
+    return (
+      (raw && joined.includes(raw)) ||
+      (shortName && joined.includes(shortName)) ||
+      (bizName && joined.includes(bizName))
+    );
+  };
+
+  const scopedTradeLicences = useMemo(
+    () => tradeLicences.filter((t) => matchesSelfBusiness([t.ownerName, t.businessName])),
+    [tradeLicences, isSelfScope, persona?.name]
+  );
+
+  const visiblePenalties = useMemo(
+    () => {
+      const ownTlNos = new Set(scopedTradeLicences.map((t) => t.tlNo));
+      return penalties.filter(
+        (p) => matchesSelfBusiness([p.businessName]) || ownTlNos.has(p.tlNo)
+      );
+    },
+    [penalties, scopedTradeLicences, isSelfScope, persona?.name]
+  );
+
+  const visibleHoardings = useMemo(
+    () => hoardings.filter((h) => matchesSelfBusiness([h.agencyName])),
+    [hoardings, isSelfScope, persona?.name]
+  );
 
   const defaultTab = policy.canIssueSmartPenalty
     ? 'smart_penalty'
@@ -44,13 +80,15 @@ export const TradePenaltyModule: React.FC = () => {
       ? 'trade_licences'
       : 'hoardings';
 
-  const [tab, setTab] = useState<'smart_penalty' | 'trade_licences' | 'hoardings'>(defaultTab);
+  const [tab, setTab] = useState<'smart_penalty' | 'trade_licences' | 'hoardings'>(fixedTab ?? defaultTab);
   useEffect(() => {
-    setTab(defaultTab);
-  }, [defaultTab]);
+    setTab(fixedTab ?? defaultTab);
+  }, [fixedTab, defaultTab]);
 
   const [query, setQuery] = useState('');
   const [tlStatusFilter, setTlStatusFilter] = useState<'ALL' | TradeLicence['status']>('ALL');
+  const [tlPage, setTlPage] = useState(1);
+  const [hoardPage, setHoardPage] = useState(1);
   const [selectedEst, setSelectedEst] = useState<TradeLicence>(tradeLicences[0]);
   const [approvedPenalty, setApprovedPenalty] = useState(5000);
   const [photoCaptured, setPhotoCaptured] = useState(true);
@@ -95,23 +133,23 @@ export const TradePenaltyModule: React.FC = () => {
   const matrixCalc = computeMatrixPenalty(selectedEst);
 
   const tlStats = useMemo(() => {
-    const valid = tradeLicences.filter((t) => t.status === 'Valid').length;
-    const expired = tradeLicences.filter((t) => t.status === 'Expired').length;
-    const suspended = tradeLicences.filter((t) => t.status === 'Suspended').length;
-    const unlicensed = tradeLicences.filter((t) => t.status === 'Not Found').length;
-    const pending = tradeLicences.filter((t) => t.status === 'Pending Inspection' || t.status === 'Inspected').length;
+    const valid = scopedTradeLicences.filter((t) => t.status === 'Valid').length;
+    const expired = scopedTradeLicences.filter((t) => t.status === 'Expired').length;
+    const suspended = scopedTradeLicences.filter((t) => t.status === 'Suspended').length;
+    const unlicensed = scopedTradeLicences.filter((t) => t.status === 'Not Found').length;
+    const pending = scopedTradeLicences.filter((t) => t.status === 'Pending Inspection' || t.status === 'Inspected').length;
     return { valid, expired, suspended, unlicensed, pending };
-  }, [tradeLicences]);
+  }, [scopedTradeLicences]);
 
   const visibleTradeLicences = useMemo(() => {
-    if (tlStatusFilter === 'ALL') return tradeLicences;
-    return tradeLicences.filter((t) => t.status === tlStatusFilter);
-  }, [tradeLicences, tlStatusFilter]);
+    if (tlStatusFilter === 'ALL') return scopedTradeLicences;
+    return scopedTradeLicences.filter((t) => t.status === tlStatusFilter);
+  }, [scopedTradeLicences, tlStatusFilter]);
 
   const filteredTL = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return tradeLicences;
-    return tradeLicences.filter(
+    if (!q) return scopedTradeLicences;
+    return scopedTradeLicences.filter(
       (t) =>
         t.tlNo.toLowerCase().includes(q) ||
         t.businessName.toLowerCase().includes(q) ||
@@ -119,7 +157,7 @@ export const TradePenaltyModule: React.FC = () => {
         t.ownerPhone.toLowerCase().includes(q) ||
         t.gmcPid.toLowerCase().includes(q)
     );
-  }, [tradeLicences, query]);
+  }, [scopedTradeLicences, query]);
 
   const handleSelectEst = (tl: TradeLicence) => {
     setSelectedEst(tl);
@@ -172,12 +210,12 @@ export const TradePenaltyModule: React.FC = () => {
   };
 
   const penaltyStats = useMemo(() => {
-    const totalAmt = penalties.reduce((s, p) => s + p.approvedPenalty, 0);
-    const collectedAmt = penalties.filter((p) => p.paymentStatus === 'Paid').reduce((s, p) => s + p.approvedPenalty, 0);
+    const totalAmt = visiblePenalties.reduce((s, p) => s + p.approvedPenalty, 0);
+    const collectedAmt = visiblePenalties.filter((p) => p.paymentStatus === 'Paid').reduce((s, p) => s + p.approvedPenalty, 0);
     const pendingAmt = totalAmt - collectedAmt;
-    const escalatedCount = penalties.filter((p) => p.escalatedToEnforcement).length;
-    return { total: penalties.length, totalAmt, collectedAmt, pendingAmt, escalatedCount };
-  }, [penalties]);
+    const escalatedCount = visiblePenalties.filter((p) => p.escalatedToEnforcement).length;
+    return { total: visiblePenalties.length, totalAmt, collectedAmt, pendingAmt, escalatedCount };
+  }, [visiblePenalties]);
 
   const showSmartPenaltyTab = policy.canIssueSmartPenalty || policy.canPayDues || policy.canEnforceAttachmentOrSealing || policy.canViewCommandDashboard;
   const showTlTab = policy.canApplyTradeLicence || policy.canInspectTradeLicence || policy.canApproveTradeLicence || policy.canEnforceAttachmentOrSealing || policy.canViewCommandDashboard;
@@ -198,7 +236,7 @@ export const TradePenaltyModule: React.FC = () => {
         right={<DemoValueBadge label="TL ₹1k–₹5k · No TL ₹5k · Hoarding ₹10k+Removal (Demo)" />}
       />
 
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-2 flex-wrap">
+      <div className={fixedTab ? 'hidden' : 'flex items-center gap-2 border-b border-slate-200 pb-2 flex-wrap'}>
         {showTlTab && (
           <button onClick={() => setTab('trade_licences')} className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${tab === 'trade_licences' ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 border border-slate-200'}`}>
             Trade Licences ({tradeLicences.length})
@@ -310,7 +348,7 @@ export const TradePenaltyModule: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {visibleTradeLicences.map((t) => (
+                  {visibleTradeLicences.slice((tlPage - 1) * 8, tlPage * 8).map((t) => (
                     <tr key={t.tlNo} className="hover:bg-slate-50">
                       <td className="py-2.5 px-3">
                         <div className="font-mono font-bold text-indigo-700">{t.tlNo}</div>
@@ -365,6 +403,7 @@ export const TradePenaltyModule: React.FC = () => {
                 </tbody>
               </table>
             </div>
+            <TablePagination totalItems={visibleTradeLicences.length} currentPage={tlPage} pageSize={8} onPageChange={setTlPage} />
           </div>
         </div>
       )}
@@ -476,7 +515,7 @@ export const TradePenaltyModule: React.FC = () => {
               <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
               <span>Unpaid penalty notices support reminders (System) and escalation to Enforcement Wing for sealing/recovery.</span>
             </div>
-            {penalties.map((p) => (
+            {visiblePenalties.map((p) => (
               <div key={p.penaltyRefNo} className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-2 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 flex-wrap">
@@ -492,11 +531,14 @@ export const TradePenaltyModule: React.FC = () => {
                 {p.enforcementAction && <div className="text-rose-700 font-semibold">{p.enforcementAction}</div>}
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px]">
                   <span className="text-slate-500">GPS: {p.gpsCoords} · e-Sign: <span className="font-mono text-emerald-700">{p.eSignedNoticeRef}</span></span>
-                  <div className="flex gap-1.5 flex-wrap">
+                  <div className="flex gap-1.5 flex-wrap items-center">
                     {p.paymentStatus === 'Unpaid' && policy.canPayDues && (
-                      <button onClick={() => payPenalty(p.penaltyRefNo)} className="px-3 py-1 rounded-lg bg-emerald-600 text-white font-semibold cursor-pointer">
-                        Pay Penalty (Business)
-                      </button>
+                      <>
+                        <UpiQrPaymentBox amount={p.approvedPenalty} reference={p.penaltyRefNo} label="Penalty UPI QR" compact />
+                        <button onClick={() => payPenalty(p.penaltyRefNo)} className="px-3 py-1 rounded-lg bg-emerald-600 text-white font-semibold cursor-pointer">
+                          Pay Penalty (Business)
+                        </button>
+                      </>
                     )}
                     {p.paymentStatus === 'Unpaid' && policy.canIssueSmartPenalty && (
                       <>
@@ -523,6 +565,11 @@ export const TradePenaltyModule: React.FC = () => {
               </div>
             ))}
           </div>
+          {visibleHoardings.length > 0 && (
+            <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+              <TablePagination totalItems={visibleHoardings.length} currentPage={hoardPage} pageSize={6} onPageChange={setHoardPage} />
+            </div>
+          )}
         </div>
       )}
 
@@ -572,7 +619,7 @@ export const TradePenaltyModule: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {hoardings.map((h) => (
+            {visibleHoardings.slice((hoardPage - 1) * 6, hoardPage * 6).map((h) => (
               <div key={h.gmcHid} className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3 text-xs">
                 <div className="flex items-start justify-between gap-2">
                   <div>
@@ -601,15 +648,18 @@ export const TradePenaltyModule: React.FC = () => {
                     </button>
                   )}
                   {h.status === 'Site Verified' && (policy.canApplyHoarding || policy.canManageHoarding) && (
-                    <button
-                      onClick={() => {
-                        payTaxOrFee({ gmcPid: 'GMC-NRZ-W01-0001', amount: h.annualFee, gateway: 'UPI', head: 'Hoarding Licence', payerName: h.agencyName });
-                        advanceHoardingStage(h.gmcHid, 'Fee Paid', 'Agency paid hoarding fee');
-                      }}
-                      className="px-2.5 py-1 rounded bg-emerald-600 text-white font-semibold cursor-pointer"
-                    >
-                      Pay Fee ({formatINR(h.annualFee)})
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <UpiQrPaymentBox amount={h.annualFee} reference={h.gmcHid} label="Hoarding Fee UPI QR" compact />
+                      <button
+                        onClick={() => {
+                          payTaxOrFee({ gmcPid: 'GMC-NRZ-W01-0001', amount: h.annualFee, gateway: 'UPI', head: 'Hoarding Licence', payerName: h.agencyName });
+                          advanceHoardingStage(h.gmcHid, 'Fee Paid', 'Agency paid hoarding fee');
+                        }}
+                        className="px-2.5 py-1 rounded bg-emerald-600 text-white font-semibold cursor-pointer"
+                      >
+                        Pay Fee ({formatINR(h.annualFee)})
+                      </button>
+                    </div>
                   )}
                   {h.status === 'Fee Paid' && policy.canManageHoarding && (
                     <button onClick={() => advanceHoardingStage(h.gmcHid, 'Active', 'Approved by Hoarding Cell; GMC-HID & QR issued')} className="px-2.5 py-1 rounded bg-indigo-600 text-white font-semibold cursor-pointer">
@@ -659,6 +709,11 @@ export const TradePenaltyModule: React.FC = () => {
               </div>
             ))}
           </div>
+          {visibleHoardings.length > 0 && (
+            <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+              <TablePagination totalItems={visibleHoardings.length} currentPage={hoardPage} pageSize={6} onPageChange={setHoardPage} />
+            </div>
+          )}
         </div>
       )}
     </div>

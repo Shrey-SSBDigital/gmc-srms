@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { Activity, CheckCircle2, Database, GitBranch, History, Plus, RefreshCw, RotateCcw, Save, Shield } from 'lucide-react';
+import { Activity, CheckCircle2, Database, GitBranch, History, Pencil, Plus, RefreshCw, RotateCcw, Save, Shield } from 'lucide-react';
 import { useSrms } from '../context/SrmsContext';
 import { getRolePolicy } from '../engine/rbac';
 import { MasterDataVersion, RoleId, SecurityAuditFinding, WorkflowDefinition } from '../types/srms';
 import { DemoValueBadge, SectionHeader, StatusBadge } from '../components/SharedUi';
 import { FormModal } from '../components/FormModal';
+import { TablePagination } from '../components/TablePagination';
 
-export const AdminConfigModule: React.FC = () => {
+export const AdminConfigModule: React.FC<{ fixedTab?: 'workflow_builder' | 'master_data' | 'audit' | 'api_platform' }> = ({ fixedTab }) => {
   const {
     persona,
     workflows,
@@ -17,6 +18,7 @@ export const AdminConfigModule: React.FC = () => {
     saveWorkflowDefinition,
     proposeMasterDataVersion,
     approveOrRollbackMasterData,
+    updateMasterDataRules,
     retryApiLog,
     updateSecurityFinding,
     createSecurityAuditFinding,
@@ -25,15 +27,16 @@ export const AdminConfigModule: React.FC = () => {
   const policy = getRolePolicy(persona?.roleId);
   const canSeeMasters = policy.canProposeMasterData || policy.canApproveMasterData;
   const defaultAdminTab = policy.canEditWorkflows ? 'workflow_builder' : canSeeMasters ? 'master_data' : 'audit';
-  const [tab, setTab] = useState<'workflow_builder' | 'master_data' | 'audit' | 'api_platform' | 'security_audit'>(defaultAdminTab);
+  const [tab, setTab] = useState<'workflow_builder' | 'master_data' | 'audit' | 'api_platform' | 'security_audit'>(fixedTab ?? defaultAdminTab);
   const [secTitle, setSecTitle] = useState('Add CSP header check for API gateway endpoints');
   const [secSev, setSecSev] = useState<SecurityAuditFinding['severity']>('Medium');
   const [showMdModal, setShowMdModal] = useState(false);
+  const [editingMd, setEditingMd] = useState<MasterDataVersion | null>(null);
   const [showSecModal, setShowSecModal] = useState(false);
 
   useEffect(() => {
-    setTab(defaultAdminTab);
-  }, [defaultAdminTab]);
+    setTab(fixedTab ?? defaultAdminTab);
+  }, [fixedTab, defaultAdminTab]);
   const [selectedWfId, setSelectedWfId] = useState('holding_v1');
   const latestActiveWf =
     [...workflows].filter((w) => w.workflowId === selectedWfId).sort((a, b) => b.version - a.version)[0] ?? workflows[0];
@@ -43,6 +46,8 @@ export const AdminConfigModule: React.FC = () => {
   const [newStageRole, setNewStageRole] = useState<RoleId>('assessment_officer');
   const [newStageSla, setNewStageSla] = useState(48);
   const [auditFilter, setAuditFilter] = useState('');
+  const [auditPage, setAuditPage] = useState(1);
+  const [apiPage, setApiPage] = useState(1);
 
   const [mdTitle, setMdTitle] = useState('ARV Road Category A Rate Update (Draft)');
   const [mdRoadARate, setMdRoadARate] = useState(4.5);
@@ -105,7 +110,7 @@ export const AdminConfigModule: React.FC = () => {
         right={<DemoValueBadge label="App Server: 8 vCPU · 32 GB RAM (Assumption)" />}
       />
 
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-2 flex-wrap">
+      <div className={fixedTab ? 'hidden' : 'flex items-center gap-2 border-b border-slate-200 pb-2 flex-wrap'}>
         {[
           ...(policy.canEditWorkflows ? [{ id: 'workflow_builder', label: 'Workflow Builder (§5)' }] : []),
           ...(canSeeMasters ? [{ id: 'master_data', label: `Master Data (${masterData.length})` }] : []),
@@ -206,10 +211,6 @@ export const AdminConfigModule: React.FC = () => {
           </div>
 
           <div className="lg:col-span-5 space-y-3">
-            <div className="bg-slate-900 rounded-xl p-4 text-slate-200 font-mono text-[11px] overflow-auto max-h-[420px]">
-              <div className="text-emerald-400 font-bold mb-2">// WorkflowDefinition JSON</div>
-              <pre className="whitespace-pre-wrap">{JSON.stringify(draftWf, null, 2)}</pre>
-            </div>
             <div className="bg-white rounded-xl border border-slate-200 p-3 text-xs space-y-1.5">
               <div className="font-bold text-slate-800">Published Version History</div>
               {workflows.filter((w) => w.workflowId === selectedWfId).map((w) => (
@@ -294,10 +295,88 @@ export const AdminConfigModule: React.FC = () => {
                       <RotateCcw className="w-3 h-3" /> Archive
                     </button>
                   )}
+                  {(policy.canProposeMasterData || policy.canApproveMasterData) && (
+                    <button
+                      type="button"
+                      onClick={() => setEditingMd(JSON.parse(JSON.stringify(m)))}
+                      className="inline-flex items-center gap-1 px-3 py-1 rounded bg-indigo-50 border border-indigo-200 text-indigo-700 font-semibold hover:bg-indigo-100 cursor-pointer"
+                    >
+                      <Pencil className="w-3 h-3" /> Edit All Fields
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
           </div>
+
+          <FormModal
+            open={Boolean(editingMd)}
+            onClose={() => setEditingMd(null)}
+            title={editingMd ? `Edit Master Data · ${editingMd.id} (${editingMd.title})` : 'Edit Master Data'}
+            subtitle="Changes apply immediately across ARV, tax, penalty, rebate, and fee calculations."
+            maxWidth="2xl"
+          >
+            {editingMd && (
+              <div className="space-y-3 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">Effective From</label>
+                    <input
+                      type="date"
+                      value={editingMd.effectiveFrom}
+                      onChange={(e) => setEditingMd({ ...editingMd, effectiveFrom: e.target.value })}
+                      className="w-full border border-slate-200 rounded-lg px-2.5 py-2"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">Changelog / Reason</label>
+                    <input
+                      value={editingMd.changelog}
+                      onChange={(e) => setEditingMd({ ...editingMd, changelog: e.target.value })}
+                      className="w-full border border-slate-200 rounded-lg px-2.5 py-2"
+                    />
+                  </div>
+                </div>
+                <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                  {editingMd.rules.map((r, idx) => (
+                    <div key={r.key} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center p-2 rounded-lg bg-slate-50 border border-slate-200">
+                      <div className="sm:col-span-5">
+                        <div className="font-semibold text-slate-800">{r.label}</div>
+                        <div className="text-[10px] font-mono text-slate-400">{r.key}</div>
+                      </div>
+                      <div className="sm:col-span-7">
+                        <input
+                          value={r.value}
+                          onChange={(e) => {
+                            const nextRules = editingMd.rules.map((item, i) =>
+                              i === idx ? { ...item, value: e.target.value } : item
+                            );
+                            setEditingMd({ ...editingMd, rules: nextRules });
+                          }}
+                          className="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 font-semibold text-slate-900 bg-white"
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="flex justify-end gap-2 pt-1">
+                  <button type="button" onClick={() => setEditingMd(null)} className="px-3.5 py-2 rounded-lg border border-slate-300 text-slate-700 font-semibold cursor-pointer">
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      updateMasterDataRules(editingMd.id, editingMd.rules, editingMd.effectiveFrom, editingMd.changelog);
+                      setEditingMd(null);
+                    }}
+                    className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold cursor-pointer"
+                  >
+                    Save &amp; Apply Everywhere
+                  </button>
+                </div>
+              </div>
+            )}
+          </FormModal>
         </div>
       )}
 
@@ -321,7 +400,7 @@ export const AdminConfigModule: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredAudit.map((a) => (
+                {filteredAudit.slice((auditPage - 1) * 10, auditPage * 10).map((a) => (
                   <tr key={a.id} className="hover:bg-slate-50">
                     <td className="py-2 px-3 font-mono text-[11px] text-slate-500 whitespace-nowrap">{new Date(a.timestamp).toLocaleString()}</td>
                     <td className="py-2 px-3"><div className="font-semibold">{a.actorName}</div><div className="text-[10px] text-slate-500">{a.actorRole}</div></td>
@@ -333,6 +412,7 @@ export const AdminConfigModule: React.FC = () => {
               </tbody>
             </table>
           </div>
+          <TablePagination totalItems={filteredAudit.length} currentPage={auditPage} pageSize={10} onPageChange={setAuditPage} />
         </div>
       )}
 
@@ -353,7 +433,7 @@ export const AdminConfigModule: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {apiLogs.map((l) => (
+              {apiLogs.slice((apiPage - 1) * 8, apiPage * 8).map((l) => (
                 <tr key={l.id} className="hover:bg-slate-50">
                   <td className="py-2.5 px-3"><div className="font-semibold text-slate-900">{l.system}</div><div className="font-mono text-[11px] text-slate-500">{l.direction} · {l.endpoint}</div></td>
                   <td className="py-2.5 px-3 font-mono text-slate-600">{l.consentRef}</td>
@@ -372,6 +452,7 @@ export const AdminConfigModule: React.FC = () => {
               ))}
             </tbody>
           </table>
+          <TablePagination totalItems={apiLogs.length} currentPage={apiPage} pageSize={8} onPageChange={setApiPage} />
         </div>
       )}
 

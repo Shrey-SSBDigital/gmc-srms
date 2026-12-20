@@ -134,7 +134,7 @@ export interface StubDemandItem {
   wardId: string;
   description: string;
   amount: number;
-  status: 'Pending' | 'Paid';
+  status: 'Requested' | 'Pending' | 'Paid';
   receiptNo?: string;
   createdAt: string;
 }

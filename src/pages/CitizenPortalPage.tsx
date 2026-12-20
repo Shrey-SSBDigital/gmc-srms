@@ -4,6 +4,7 @@ import { Bell, Building2, CreditCard, FileText, FolderOpen, MessageSquare, Smart
 import { useSrms } from '../context/SrmsContext';
 import { DemoValueBadge, SectionHeader, StatusBadge, formatINR, getWardName } from '../components/SharedUi';
 import { FormModal } from '../components/FormModal';
+import { UpiQrPaymentBox } from '../components/UpiQrPaymentBox';
 
 export const CitizenPortalPage: React.FC = () => {
   const navigate = useNavigate();
@@ -94,14 +95,22 @@ export const CitizenPortalPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-3">
               {myProperty.currentDue > 0 ? (
-                <button
-                  onClick={() => payTaxOrFee({ gmcPid: myProperty.gmcPid, amount: myProperty.currentDue, gateway: 'UPI', head: 'Property Tax' })}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 cursor-pointer"
-                >
-                  <CreditCard className="w-4 h-4" /> {t.payTaxBtn}
-                </button>
+                <>
+                  <button
+                    onClick={() => payTaxOrFee({ gmcPid: myProperty.gmcPid, amount: myProperty.currentDue, gateway: 'UPI', head: 'Property Tax' })}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 cursor-pointer"
+                  >
+                    <CreditCard className="w-4 h-4" /> {t.payTaxBtn}
+                  </button>
+                  <UpiQrPaymentBox
+                    amount={myProperty.currentDue}
+                    reference={myProperty.gmcPid}
+                    label="UPI QR Quick Pay"
+                    compact
+                  />
+                </>
               ) : (
                 <button
                   onClick={() => navigate(`/verify/${myProperty.gmcPid}`)}

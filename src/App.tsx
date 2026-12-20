@@ -44,30 +44,45 @@ import { OfficialAiModule } from './modules/OfficialAiModule';
 import { AdminConfigModule } from './modules/AdminConfigModule';
 
 const NAV_ITEMS = [
-  { path: '/dashboard', label: 'Command Centre', sub: 'KPIs · 4 Zones · 12 Wards', icon: LayoutDashboard },
-  { path: '/citizen', label: 'Citizen Portal & App', sub: 'EN/AS/HI · Wallet · Stubs', icon: Smartphone },
-  { path: '/properties', label: 'Property & Holding (W1)', sub: '300 Props · GMC-PID · W10', icon: Building2 },
-  { path: '/mutation', label: 'Mutation & Files (W4)', sub: 'ILRMS · Rollback · Docs', icon: FileText },
-  { path: '/payments', label: 'Demand & Recon (W2/W3)', sub: 'Bills · QR · Bank Scroll', icon: CreditCard },
-  { path: '/recovery', label: 'Recovery & Legal (W5/W11)', sub: 'Risk Factors · Field App', icon: Gavel },
-  { path: '/trade-penalty', label: 'Trade, Penalty & Hoard', sub: 'W6 · W7 Mobile · W8 HID', icon: Store },
-  { path: '/grievance-whatsapp', label: 'Grievance & WhatsApp', sub: 'W9 · 50 Tickets · Bot', icon: MessageSquare },
-  { path: '/gis-survey', label: 'GIS & Survey (W12)', sub: 'Change Detection Tasks', icon: Map },
-  { path: '/official-ai', label: 'Official AI', sub: 'Officials Only · Cited', icon: Bot },
-  { path: '/admin', label: 'Workflow & Audit Admin', sub: '§5 · API · Audit Trail', icon: Settings2 },
+  { path: '/dashboard', label: 'Command Centre', sub: 'City & Ward Overview', icon: LayoutDashboard },
+  { path: '/citizen', label: 'Citizen Portal', sub: 'Overview & Wallet', icon: Smartphone },
+  { path: '/properties', label: 'Property Master', sub: 'Properties & Sub-Units', icon: Building2 },
+  { path: '/holding-apps', label: 'Holding Applications', sub: 'Apply & Verify Holding', icon: FileText },
+  { path: '/mutation', label: 'Mutations', sub: 'Ownership Transfer', icon: FileText },
+  { path: '/file-tracking', label: 'File Tracking', sub: 'Application SLA & Status', icon: ListChecks },
+  { path: '/documents', label: 'Document Repository', sub: 'Uploaded Files & Checks', icon: FileText },
+  { path: '/demand-roll', label: 'Demand Billing', sub: 'Generate & Revise Bills', icon: CreditCard },
+  { path: '/payments', label: 'Payments & Receipts', sub: 'Pay Dues & UPI QR', icon: CreditCard },
+  { path: '/bank-reconciliation', label: 'Bank Reconciliation', sub: 'Match Bank Scroll', icon: CreditCard },
+  { path: '/other-revenues', label: 'Other Revenue Heads', sub: 'SWM, Parking & Rent', icon: Building2 },
+  { path: '/recovery', label: 'Defaulter Recovery', sub: 'Arrears & Risk List', icon: Gavel },
+  { path: '/legal-notices', label: 'Legal Notices & Hearings', sub: 'Notices & Orders', icon: Gavel },
+  { path: '/field-collection', label: 'Field Collection', sub: 'Door-to-Door Routes', icon: Smartphone },
+  { path: '/trade-licences', label: 'Trade Licences', sub: 'Apply, Inspect & Renew', icon: Store },
+  { path: '/field-penalty', label: 'Field Shop Penalties', sub: 'Inspector & Enforcement', icon: ShieldAlert },
+  { path: '/hoardings', label: 'Hoardings', sub: 'Licences & Unauthorised', icon: Store },
+  { path: '/grievances', label: 'Grievances', sub: 'Complaints & Resolution', icon: MessageSquare },
+  { path: '/call-centre', label: 'Call Centre', sub: 'Agent Tickets & Assist', icon: MessageSquare },
+  { path: '/whatsapp-bot', label: 'WhatsApp Bot', sub: 'Citizen Chat Assistant', icon: MessageSquare },
+  { path: '/gis-survey', label: 'GIS & Survey', sub: 'Google Map & Survey', icon: Map },
+  { path: '/official-ai', label: 'Official AI', sub: 'Staff Assistant', icon: Bot },
+  { path: '/workflow-builder', label: 'Workflow Builder', sub: 'Edit Stages & Rules', icon: Settings2 },
+  { path: '/master-data', label: 'Master Data', sub: 'Tax Rates & Fee Rules', icon: Settings2 },
+  { path: '/audit-trail', label: 'Audit Trail', sub: 'System Activity Log', icon: ShieldCheck },
+  { path: '/api-logs', label: 'API Platform', sub: 'External Integration Logs', icon: Settings2 },
 ];
 
 const DEMO_STEPS = [
-  { step: 1, label: 'Apply holding → approve → get PID & demand → pay → reconcile', route: '/properties', role: 'usr-citizen' },
+  { step: 1, label: 'Apply holding → approve → get PID & demand → pay → reconcile', route: '/holding-apps', role: 'usr-citizen' },
   { step: 2, label: 'Apply mutation → roll back once → approve → download cert', route: '/mutation', role: 'usr-mutation' },
   { step: 3, label: 'Fail a payment, then retry and match it in Bank Scroll', route: '/payments', role: 'usr-citizen' },
   { step: 4, label: 'Send defaulter notice & record objection + hearing', route: '/recovery', role: 'usr-revenue' },
-  { step: 5, label: 'Apply for a trade licence; penalise an unlicensed shop', route: '/trade-penalty', role: 'usr-tl' },
-  { step: 6, label: 'License a hoarding; remove an unauthorised one', route: '/trade-penalty', role: 'usr-hoarding' },
-  { step: 7, label: 'Raise a grievance through the call centre & close it', route: '/grievance-whatsapp', role: 'usr-callcentre' },
+  { step: 5, label: 'Apply for a trade licence; penalise an unlicensed shop', route: '/field-penalty', role: 'usr-tl' },
+  { step: 6, label: 'License a hoarding; remove an unauthorised one', route: '/hoardings', role: 'usr-hoarding' },
+  { step: 7, label: 'Raise a grievance through the call centre & close it', route: '/call-centre', role: 'usr-callcentre' },
   { step: 8, label: 'Ask the Official AI Assistant a question & check source', route: '/official-ai', role: 'usr-commissioner' },
   { step: 9, label: 'Commissioner views dashboard KPIs & audit trail', route: '/dashboard', role: 'usr-commissioner' },
-  { step: 10, label: 'Admin changes a master rate & adds a workflow stage', route: '/admin', role: 'usr-admin' },
+  { step: 10, label: 'Admin changes a master rate & adds a workflow stage', route: '/workflow-builder', role: 'usr-admin' },
 ];
 
 const AuthenticatedShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -115,22 +130,21 @@ const AuthenticatedShell: React.FC<{ children: React.ReactNode }> = ({ children 
   return (
     <div className="min-h-screen flex bg-slate-50 text-slate-900">
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 bg-slate-900 text-slate-100 flex flex-col transition-transform lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 w-64 h-screen lg:sticky lg:top-0 lg:h-screen shrink-0 bg-slate-900 text-slate-100 flex flex-col transition-transform lg:translate-x-0 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="px-4 py-4 border-b border-slate-800 flex items-center justify-between">
+        <div className="px-4 py-4 border-b border-slate-800 flex items-center justify-between shrink-0">
           <button onClick={() => navigate(policy.homeRoute)} className="text-left cursor-pointer">
             <div className="text-[10px] font-bold uppercase tracking-widest text-emerald-400">Guwahati Municipal Corp.</div>
             <div className="text-base font-extrabold tracking-tight text-white">GMC-SRMS</div>
-            <div className="text-[10px] text-slate-400">Separation of Concerns Active</div>
           </button>
           <button onClick={() => setSidebarOpen(false)} className="lg:hidden text-slate-400 hover:text-white cursor-pointer">
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
+        <nav className="flex-1 min-h-0 p-3 space-y-1 overflow-y-auto">
           <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
             Permitted for {persona.roleLabel}
           </div>
@@ -205,11 +219,11 @@ const AuthenticatedShell: React.FC<{ children: React.ReactNode }> = ({ children 
 
           <div className="flex items-center gap-2 flex-wrap">
             <button
-              onClick={resetTesterDemoData}
+              onClick={resetDemoData}
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold hover:bg-amber-100 cursor-pointer"
-              title="Resets Vikram Talukdar & Rohan Das records back to initial state"
+              title="Resets all demo data back to initial seed state"
             >
-              <RotateCcw className="w-3.5 h-3.5" /> Reset Users
+              <RotateCcw className="w-3.5 h-3.5" /> Reset All
             </button>
 
             <button
@@ -300,7 +314,7 @@ const AuthenticatedShell: React.FC<{ children: React.ReactNode }> = ({ children 
           </div>
         )}
 
-        <main className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">
+        <main key={`${persona.id}-${location.pathname}`} className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">
           {isRouteAllowed ? (
             children
           ) : (
@@ -308,7 +322,7 @@ const AuthenticatedShell: React.FC<{ children: React.ReactNode }> = ({ children 
               <div className="w-12 h-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
                 <ShieldAlert className="w-6 h-6" />
               </div>
-              <h2 className="text-lg font-bold text-slate-900">Access Restricted — Separation of Concerns</h2>
+              <h2 className="text-lg font-bold text-slate-900">Access Restricted</h2>
               <p className="text-xs text-slate-600">
                 Role <strong>{persona.roleLabel}</strong> ({persona.department}) does not have permission for <span className="font-mono">{location.pathname}</span>.
               </p>
@@ -344,15 +358,30 @@ export function App() {
           <Route path="/verify/:code" element={<PublicVerifyPage />} />
           <Route path="/dashboard" element={<AuthenticatedShell><CommandDashboard /></AuthenticatedShell>} />
           <Route path="/citizen" element={<AuthenticatedShell><CitizenPortalPage /></AuthenticatedShell>} />
-          <Route path="/properties" element={<AuthenticatedShell><PropertyHoldingModule /></AuthenticatedShell>} />
-          <Route path="/mutation" element={<AuthenticatedShell><MutationFileModule /></AuthenticatedShell>} />
-          <Route path="/payments" element={<AuthenticatedShell><PaymentsBillingModule /></AuthenticatedShell>} />
-          <Route path="/recovery" element={<AuthenticatedShell><RecoveryLegalModule /></AuthenticatedShell>} />
-          <Route path="/trade-penalty" element={<AuthenticatedShell><TradePenaltyModule /></AuthenticatedShell>} />
-          <Route path="/grievance-whatsapp" element={<AuthenticatedShell><GrievanceWhatsAppModule /></AuthenticatedShell>} />
+          <Route path="/properties" element={<AuthenticatedShell><PropertyHoldingModule fixedTab="registry" /></AuthenticatedShell>} />
+          <Route path="/holding-apps" element={<AuthenticatedShell><PropertyHoldingModule fixedTab="holding_apps" /></AuthenticatedShell>} />
+          <Route path="/mutation" element={<AuthenticatedShell><MutationFileModule fixedTab="mutations" /></AuthenticatedShell>} />
+          <Route path="/file-tracking" element={<AuthenticatedShell><MutationFileModule fixedTab="file_tracking" /></AuthenticatedShell>} />
+          <Route path="/documents" element={<AuthenticatedShell><MutationFileModule fixedTab="documents" /></AuthenticatedShell>} />
+          <Route path="/demand-roll" element={<AuthenticatedShell><PaymentsBillingModule fixedTab="demand_roll" /></AuthenticatedShell>} />
+          <Route path="/payments" element={<AuthenticatedShell><PaymentsBillingModule fixedTab="portal" /></AuthenticatedShell>} />
+          <Route path="/bank-reconciliation" element={<AuthenticatedShell><PaymentsBillingModule fixedTab="reconciliation" /></AuthenticatedShell>} />
+          <Route path="/other-revenues" element={<AuthenticatedShell><PaymentsBillingModule fixedTab="stubs" /></AuthenticatedShell>} />
+          <Route path="/recovery" element={<AuthenticatedShell><RecoveryLegalModule fixedTab="defaulters" /></AuthenticatedShell>} />
+          <Route path="/legal-notices" element={<AuthenticatedShell><RecoveryLegalModule fixedTab="legal" /></AuthenticatedShell>} />
+          <Route path="/field-collection" element={<AuthenticatedShell><RecoveryLegalModule fixedTab="field_collector" /></AuthenticatedShell>} />
+          <Route path="/trade-licences" element={<AuthenticatedShell><TradePenaltyModule fixedTab="trade_licences" /></AuthenticatedShell>} />
+          <Route path="/field-penalty" element={<AuthenticatedShell><TradePenaltyModule fixedTab="smart_penalty" /></AuthenticatedShell>} />
+          <Route path="/hoardings" element={<AuthenticatedShell><TradePenaltyModule fixedTab="hoardings" /></AuthenticatedShell>} />
+          <Route path="/grievances" element={<AuthenticatedShell><GrievanceWhatsAppModule fixedTab="grievance" /></AuthenticatedShell>} />
+          <Route path="/call-centre" element={<AuthenticatedShell><GrievanceWhatsAppModule fixedTab="callcentre" /></AuthenticatedShell>} />
+          <Route path="/whatsapp-bot" element={<AuthenticatedShell><GrievanceWhatsAppModule fixedTab="whatsapp" /></AuthenticatedShell>} />
           <Route path="/gis-survey" element={<AuthenticatedShell><GisSurveyModule /></AuthenticatedShell>} />
           <Route path="/official-ai" element={<AuthenticatedShell><OfficialAiModule /></AuthenticatedShell>} />
-          <Route path="/admin" element={<AuthenticatedShell><AdminConfigModule /></AuthenticatedShell>} />
+          <Route path="/workflow-builder" element={<AuthenticatedShell><AdminConfigModule fixedTab="workflow_builder" /></AuthenticatedShell>} />
+          <Route path="/master-data" element={<AuthenticatedShell><AdminConfigModule fixedTab="master_data" /></AuthenticatedShell>} />
+          <Route path="/audit-trail" element={<AuthenticatedShell><AdminConfigModule fixedTab="audit" /></AuthenticatedShell>} />
+          <Route path="/api-logs" element={<AuthenticatedShell><AdminConfigModule fixedTab="api_platform" /></AuthenticatedShell>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>

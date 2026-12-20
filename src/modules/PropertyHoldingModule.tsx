@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
@@ -25,8 +25,9 @@ import { Property } from '../types/srms';
 import { DemoValueBadge, QrCodeSvg, SectionHeader, StatusBadge, formatINR, getWardName, getZoneName } from '../components/SharedUi';
 import { FormModal } from '../components/FormModal';
 import { LeafletGisMap } from '../components/LeafletGisMap';
+import { TablePagination } from '../components/TablePagination';
 
-export const PropertyHoldingModule: React.FC = () => {
+export const PropertyHoldingModule: React.FC<{ fixedTab?: 'registry' | 'holding_apps' }> = ({ fixedTab }) => {
   const navigate = useNavigate();
   const {
     persona,
@@ -44,11 +45,16 @@ export const PropertyHoldingModule: React.FC = () => {
     payTaxOrFee,
   } = useSrms();
 
-  const [tab, setTab] = useState<'registry' | 'holding_apps'>('registry');
+  const [tab, setTab] = useState<'registry' | 'holding_apps'>(fixedTab ?? 'registry');
+  useEffect(() => {
+    if (fixedTab) setTab(fixedTab);
+  }, [fixedTab]);
   const [search, setSearch] = useState('');
   const [zoneFilter, setZoneFilter] = useState('ALL');
   const [wardFilter, setWardFilter] = useState('ALL');
   const [onlyDuplicates, setOnlyDuplicates] = useState(false);
+  const [propPage, setPropPage] = useState(1);
+  const PROP_PAGE_SIZE = 8;
   const [selectedPropState, setSelectedProp] = useState<Property | null>(scopedProperties[0] ?? null);
   const selectedProp = selectedPropState
     ? scopedProperties.find((p) => p.gmcPid === selectedPropState.gmcPid) ?? selectedPropState
@@ -152,7 +158,7 @@ export const PropertyHoldingModule: React.FC = () => {
         }
       />
 
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
+      <div className={fixedTab ? 'hidden' : 'flex items-center gap-2 border-b border-slate-200 pb-2'}>
         <button
           onClick={() => setTab('registry')}
           className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
@@ -215,7 +221,7 @@ export const PropertyHoldingModule: React.FC = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {filteredProperties.slice(0, 60).map((p) => (
+                    {filteredProperties.slice((propPage - 1) * PROP_PAGE_SIZE, propPage * PROP_PAGE_SIZE).map((p) => (
                       <tr
                         key={p.gmcPid}
                         onClick={() => setSelectedProp(p)}
@@ -267,10 +273,12 @@ export const PropertyHoldingModule: React.FC = () => {
                   </tbody>
                 </table>
               </div>
-              <div className="px-3 py-2 bg-slate-50 border-t border-slate-200 text-[11px] text-slate-500 flex justify-between">
-                <span>Showing {Math.min(60, filteredProperties.length)} of {filteredProperties.length} records</span>
-                <span>PII Masking: {canViewPii ? 'Authorised' : 'Masked'}</span>
-              </div>
+              <TablePagination
+                totalItems={filteredProperties.length}
+                currentPage={propPage}
+                pageSize={PROP_PAGE_SIZE}
+                onPageChange={setPropPage}
+              />
             </div>
 
             <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-4">

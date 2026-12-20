@@ -1,14 +1,17 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Banknote, CheckCircle2, CreditCard, FileSpreadsheet, Plus, QrCode, RefreshCw, Search, Sparkles, X } from 'lucide-react';
 import { useSrms } from '../context/SrmsContext';
 import { ZONES } from '../data/seedData';
 import { getRolePolicy } from '../engine/rbac';
+import { getMasterNumbers } from '../adapters/externalAdapters';
 import { DemandRevisionRequest, PaymentTransaction, RevenueHead, StubDemandItem } from '../types/srms';
 import { DemoValueBadge, QrCodeSvg, SectionHeader, StatusBadge, formatINR, getWardName } from '../components/SharedUi';
 import { FormModal } from '../components/FormModal';
+import { UpiQrPaymentBox } from '../components/UpiQrPaymentBox';
+import { TablePagination } from '../components/TablePagination';
 
-export const PaymentsBillingModule: React.FC = () => {
+export const PaymentsBillingModule: React.FC<{ fixedTab?: 'portal' | 'demand_roll' | 'reconciliation' | 'stubs' }> = ({ fixedTab }) => {
   const navigate = useNavigate();
   const {
     persona,
@@ -19,6 +22,7 @@ export const PaymentsBillingModule: React.FC = () => {
     demandBatches,
     demandRevisions,
     stubDemands,
+    masterData,
     payTaxOrFee,
     retryFailedPayment,
     runDemandRoll,
@@ -28,10 +32,15 @@ export const PaymentsBillingModule: React.FC = () => {
     reconcileScrollItem,
     runAutoMatchScroll,
     createStubDemand,
+    requestServiceDemand,
+    approveServiceDemand,
     payStubDemand,
   } = useSrms();
 
-  const [tab, setTab] = useState<'portal' | 'demand_roll' | 'reconciliation' | 'stubs'>('portal');
+  const [tab, setTab] = useState<'portal' | 'demand_roll' | 'reconciliation' | 'stubs'>(fixedTab ?? 'portal');
+  useEffect(() => {
+    if (fixedTab) setTab(fixedTab);
+  }, [fixedTab]);
   const [pidQuery, setPidQuery] = useState('GMC-NRZ-W01-0001');
   const [gateway, setGateway] = useState<'UPI' | 'Net Banking' | 'Card'>('UPI');
   const [simOutcome, setSimOutcome] = useState<'Success' | 'Failed' | 'Pending'>('Success');
@@ -52,8 +61,30 @@ export const PaymentsBillingModule: React.FC = () => {
   const visiblePayments = useMemo(() => {
     if (!isSelfScope) return payments;
     const myName = (persona?.name ?? '').toLowerCase();
-    return payments.filter((p) => p.payerName.toLowerCase() === myName || ownedPidSet.has(p.gmcPid));
+    const shortName = myName.split('(')[0].trim();
+    return payments.filter(
+      (p) =>
+        p.payerName.toLowerCase() === myName ||
+        (shortName && p.payerName.toLowerCase().includes(shortName)) ||
+        ownedPidSet.has(p.gmcPid)
+    );
   }, [payments, isSelfScope, persona?.name, ownedPidSet]);
+
+  const visibleStubDemands = useMemo(() => {
+    if (!isSelfScope) return stubDemands;
+    const myName = (persona?.name ?? '').toLowerCase();
+    const shortName = myName.split('(')[0].trim();
+    const bizName = myName.includes('(') ? myName.split('(')[1].replace(')', '').trim() : '';
+    return stubDemands.filter((s) => {
+      const app = s.applicantName.toLowerCase();
+      return (
+        app === myName ||
+        (shortName && app.includes(shortName)) ||
+        (bizName && app.includes(bizName)) ||
+        ownedPidSet.has(s.gmcPid)
+      );
+    });
+  }, [stubDemands, isSelfScope, persona?.name, ownedPidSet]);
 
   // Stub demand form
   const [stubHead, setStubHead] = useState<StubDemandItem['head']>('SWM User Charge');
@@ -61,6 +92,14 @@ export const PaymentsBillingModule: React.FC = () => {
   const [stubPid, setStubPid] = useState('GMC-EVZ-W04-0016');
   const [stubDesc, setStubDesc] = useState('Annual municipal user fee');
   const [stubAmount, setStubAmount] = useState(600);
+  const [payPage, setPayPage] = useState(1);
+  const [scrollPage, setScrollPage] = useState(1);
+  const [stubPage, setStubPage] = useState(1);
+  const [showReqModal, setShowReqModal] = useState(false);
+  const [reqHead, setReqHead] = useState<StubDemandItem['head']>('Municipal Asset Rent');
+  const [reqPid, setReqPid] = useState(scopedProperties[0]?.gmcPid ?? 'GMC-NRZ-W01-0001');
+  const [reqDesc, setReqDesc] = useState('Requesting municipal market stall / service booking');
+  const [assessAmtMap, setAssessAmtMap] = useState<Record<string, number>>({});
 
   const selectedProperty = useMemo(() => {
     const source = isSelfScope ? scopedProperties : properties;
@@ -72,17 +111,19 @@ export const PaymentsBillingModule: React.FC = () => {
     );
   }, [properties, scopedProperties, isSelfScope, pidQuery]);
 
+  const masterNums = useMemo(() => getMasterNumbers(masterData), [masterData]);
+
   const payableSummary = useMemo(() => {
     if (!selectedProperty) return { tax: 0, swm: 0, arrears: 0, lateFee: 0, surcharge: 0, rebate: 0, total: 0 };
     const tax = selectedProperty.currentDue > 0 ? selectedProperty.annualTax : 0;
-    const swm = selectedProperty.currentDue > 0 ? selectedProperty.swmCharge : 0;
+    const swm = selectedProperty.currentDue > 0 ? masterNums.swmCharge : 0;
     const arrears = selectedProperty.arrears;
     const lateFee = selectedProperty.penaltyDue;
     const surcharge = Math.round(tax * (Math.max(0, rollSurchargePct) / 100));
-    const rebate = applyEarlyRebate && arrears === 0 && tax > 0 ? Math.round(tax * 0.05) : 0; // 5% Demo value
+    const rebate = applyEarlyRebate && arrears === 0 && tax > 0 ? Math.round(tax * masterNums.earlyRebatePct) : 0;
     const total = Math.max(0, tax + swm + arrears + lateFee + surcharge - rebate);
     return { tax, swm, arrears, lateFee, surcharge, rebate, total };
-  }, [selectedProperty, applyEarlyRebate, rollSurchargePct]);
+  }, [selectedProperty, applyEarlyRebate, rollSurchargePct, masterNums]);
 
   const handlePay = (head: RevenueHead, amount: number) => {
     if (!selectedProperty || amount <= 0) return;
@@ -106,7 +147,7 @@ export const PaymentsBillingModule: React.FC = () => {
         right={<DemoValueBadge label="5% Rebate · 1%/mo Late Fee (Demo)" />}
       />
 
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-2 flex-wrap">
+      <div className={fixedTab ? 'hidden' : 'flex items-center gap-2 border-b border-slate-200 pb-2 flex-wrap'}>
         <button onClick={() => setTab('portal')} className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${tab === 'portal' ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 border border-slate-200'}`}>
           W3 Payment &amp; QR Receipts
         </button>
@@ -121,7 +162,7 @@ export const PaymentsBillingModule: React.FC = () => {
           </button>
         )}
         <button onClick={() => setTab('stubs')} className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${tab === 'stubs' ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 border border-slate-200'}`}>
-          Other Heads (Labelled Stubs · {stubDemands.length})
+          Other Heads (Labelled Stubs · {visibleStubDemands.length})
         </button>
       </div>
 
@@ -190,44 +231,51 @@ export const PaymentsBillingModule: React.FC = () => {
                   </div>
 
                   {payableSummary.total > 0 ? (
-                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                      <div className="flex flex-wrap items-center gap-2 text-xs">
-                        {(['UPI', 'Net Banking', 'Card'] as const).map((g) => (
-                          <button
-                            key={g}
-                            type="button"
-                            onClick={() => setGateway(g)}
-                            className={`px-2.5 py-1 rounded-md border font-medium cursor-pointer ${
-                              gateway === g ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-200'
-                            }`}
+                    <div className="space-y-3 pt-1">
+                      <UpiQrPaymentBox
+                        amount={payableSummary.total}
+                        reference={selectedProperty.gmcPid}
+                        label="Scan & Pay Property Tax via UPI"
+                      />
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                          {(['UPI', 'Net Banking', 'Card'] as const).map((g) => (
+                            <button
+                              key={g}
+                              type="button"
+                              onClick={() => setGateway(g)}
+                              className={`px-2.5 py-1 rounded-md border font-medium cursor-pointer ${
+                                gateway === g ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-200'
+                              }`}
+                            >
+                              {g}
+                            </button>
+                          ))}
+                          <select
+                            value={simOutcome}
+                            onChange={(e) => setSimOutcome(e.target.value as 'Success' | 'Failed' | 'Pending')}
+                            className="border border-slate-200 rounded-md px-2 py-1 bg-white text-[11px]"
                           >
-                            {g}
+                            <option value="Success">Outcome: Success</option>
+                            <option value="Pending">Outcome: Pending</option>
+                            <option value="Failed">Outcome: Failed</option>
+                          </select>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => window.print()}
+                            className="inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+                          >
+                            Print Demand Notice
                           </button>
-                        ))}
-                        <select
-                          value={simOutcome}
-                          onChange={(e) => setSimOutcome(e.target.value as 'Success' | 'Failed' | 'Pending')}
-                          className="border border-slate-200 rounded-md px-2 py-1 bg-white text-[11px]"
-                        >
-                          <option value="Success">Outcome: Success</option>
-                          <option value="Pending">Outcome: Pending</option>
-                          <option value="Failed">Outcome: Failed</option>
-                        </select>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => window.print()}
-                          className="inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
-                        >
-                          Print Demand Notice
-                        </button>
-                        <button
-                          onClick={() => handlePay('Property Tax', payableSummary.total)}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 cursor-pointer"
-                        >
-                          <CreditCard className="w-4 h-4" /> Pay {formatINR(payableSummary.total)}
-                        </button>
+                          <button
+                            onClick={() => handlePay('Property Tax', payableSummary.total)}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 cursor-pointer"
+                          >
+                            <CreditCard className="w-4 h-4" /> Pay {formatINR(payableSummary.total)}
+                          </button>
+                        </div>
                       </div>
                     </div>
                   ) : (
@@ -265,7 +313,7 @@ export const PaymentsBillingModule: React.FC = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {visiblePayments.map((p) => (
+                    {visiblePayments.slice((payPage - 1) * 8, payPage * 8).map((p) => (
                       <tr key={p.id} className="hover:bg-slate-50">
                         <td className="py-2 px-3 font-mono font-semibold text-indigo-700">{p.receiptNo}</td>
                         <td className="py-2 px-3">
@@ -303,6 +351,7 @@ export const PaymentsBillingModule: React.FC = () => {
                   </tbody>
                 </table>
               </div>
+              <TablePagination totalItems={visiblePayments.length} currentPage={payPage} pageSize={8} onPageChange={setPayPage} />
             </div>
           </div>
 
@@ -507,7 +556,7 @@ export const PaymentsBillingModule: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {bankScroll.map((s) => (
+              {bankScroll.slice((scrollPage - 1) * 8, scrollPage * 8).map((s) => (
                 <tr key={s.id} className="hover:bg-slate-50">
                   <td className="py-2.5 px-3">
                     <div className="font-medium text-slate-800">{s.bankName}</div>
@@ -545,75 +594,174 @@ export const PaymentsBillingModule: React.FC = () => {
               ))}
             </tbody>
           </table>
+          <TablePagination totalItems={bankScroll.length} currentPage={scrollPage} pageSize={8} onPageChange={setScrollPage} />
         </div>
       )}
 
       {tab === 'stubs' && (
         <div className="space-y-4">
-          {policy.canCreateStubDemand && (
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={() => setShowStubModal(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" /> Create Stub Demand
-              </button>
-              <FormModal open={showStubModal} onClose={() => setShowStubModal(false)} title="Create Demand (Stub Module)" subtitle="For revenue heads without full SOW workflow spec." maxWidth="xl">
-                <div className="space-y-3 text-xs">
-                  <select value={stubHead} onChange={(e) => setStubHead(e.target.value as StubDemandItem['head'])} className="w-full border border-slate-200 rounded-lg px-2.5 py-2 bg-white">
-                    <option value="SWM User Charge">SWM User Charge</option>
-                    <option value="Parking Fee">Parking Fee</option>
-                    <option value="Municipal Asset Rent">Municipal Asset Booking &amp; Rent</option>
-                    <option value="Telecom RoW">Telecom RoW</option>
-                    <option value="Building Charge">Building Charge</option>
-                  </select>
-                  <input value={stubPid} onChange={(e) => setStubPid(e.target.value)} placeholder="GMC-PID" className="w-full border border-slate-200 rounded-lg px-2.5 py-2 font-mono" />
-                  <input value={stubApplicant} onChange={(e) => setStubApplicant(e.target.value)} placeholder="Applicant Name" className="w-full border border-slate-200 rounded-lg px-2.5 py-2" />
-                  <input value={stubDesc} onChange={(e) => setStubDesc(e.target.value)} placeholder="Description" className="w-full border border-slate-200 rounded-lg px-2.5 py-2" />
-                  <input type="number" value={stubAmount} onChange={(e) => setStubAmount(Number(e.target.value))} className="w-full border border-slate-200 rounded-lg px-2.5 py-2" />
-                  <div className="flex justify-end gap-2 pt-1">
-                    <button type="button" onClick={() => setShowStubModal(false)} className="px-3.5 py-2 rounded-lg border border-slate-300 text-slate-700 font-semibold cursor-pointer">Cancel</button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        createStubDemand({ head: stubHead, gmcPid: stubPid, applicantName: stubApplicant, wardId: 'W-01', description: stubDesc, amount: stubAmount });
-                        setShowStubModal(false);
-                      }}
-                      className="px-4 py-2 rounded-lg bg-indigo-600 text-white font-semibold cursor-pointer"
-                    >
-                      Create Stub Demand
-                    </button>
+          <div className="flex justify-end gap-2">
+            {isSelfScope && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setShowReqModal(true)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Request Service / Permission
+                </button>
+                <FormModal open={showReqModal} onClose={() => setShowReqModal(false)} title="Request Municipal Service / Fee Assessment" subtitle="Submit your request; Revenue / Finance Officer will assess the fee and raise the bill." maxWidth="xl">
+                  <div className="space-y-3 text-xs">
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">Service / Revenue Head</label>
+                      <select value={reqHead} onChange={(e) => setReqHead(e.target.value as StubDemandItem['head'])} className="w-full border border-slate-200 rounded-lg px-2.5 py-2 bg-white">
+                        <option value="Municipal Asset Rent">Municipal Asset Booking &amp; Rent</option>
+                        <option value="Telecom RoW">Telecom RoW (Right of Way)</option>
+                        <option value="Building Charge">Building Plan / Charge</option>
+                        <option value="Parking Fee">Parking Pass / Fee</option>
+                        <option value="SWM User Charge">SWM User Charge</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">Property / Reference GMC-PID</label>
+                      <input value={reqPid} onChange={(e) => setReqPid(e.target.value)} placeholder="GMC-PID" className="w-full border border-slate-200 rounded-lg px-2.5 py-2 font-mono" />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">Request Details</label>
+                      <textarea rows={3} value={reqDesc} onChange={(e) => setReqDesc(e.target.value)} placeholder="Describe stall, building plan, RoW route, or parking pass..." className="w-full border border-slate-200 rounded-lg px-2.5 py-2" />
+                    </div>
+                    <div className="flex justify-end gap-2 pt-1">
+                      <button type="button" onClick={() => setShowReqModal(false)} className="px-3.5 py-2 rounded-lg border border-slate-300 text-slate-700 font-semibold cursor-pointer">Cancel</button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!reqDesc.trim()) return;
+                          requestServiceDemand({ head: reqHead, gmcPid: reqPid, wardId: scopedProperties[0]?.wardId ?? 'W-01', description: reqDesc.trim() });
+                          setShowReqModal(false);
+                        }}
+                        className="px-4 py-2 rounded-lg bg-indigo-600 text-white font-semibold cursor-pointer"
+                      >
+                        Submit Request
+                      </button>
+                    </div>
                   </div>
-                </div>
-              </FormModal>
-            </div>
-          )}
+                </FormModal>
+              </>
+            )}
+            {policy.canCreateStubDemand && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setShowStubModal(true)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Create Stub Demand
+                </button>
+                <FormModal open={showStubModal} onClose={() => setShowStubModal(false)} title="Create Demand (Stub Module)" subtitle="For revenue heads without full SOW workflow spec." maxWidth="xl">
+                  <div className="space-y-3 text-xs">
+                    <select value={stubHead} onChange={(e) => setStubHead(e.target.value as StubDemandItem['head'])} className="w-full border border-slate-200 rounded-lg px-2.5 py-2 bg-white">
+                      <option value="SWM User Charge">SWM User Charge</option>
+                      <option value="Parking Fee">Parking Fee</option>
+                      <option value="Municipal Asset Rent">Municipal Asset Booking &amp; Rent</option>
+                      <option value="Telecom RoW">Telecom RoW</option>
+                      <option value="Building Charge">Building Charge</option>
+                    </select>
+                    <input value={stubPid} onChange={(e) => setStubPid(e.target.value)} placeholder="GMC-PID" className="w-full border border-slate-200 rounded-lg px-2.5 py-2 font-mono" />
+                    <input value={stubApplicant} onChange={(e) => setStubApplicant(e.target.value)} placeholder="Applicant Name" className="w-full border border-slate-200 rounded-lg px-2.5 py-2" />
+                    <input value={stubDesc} onChange={(e) => setStubDesc(e.target.value)} placeholder="Description" className="w-full border border-slate-200 rounded-lg px-2.5 py-2" />
+                    <input type="number" value={stubAmount} onChange={(e) => setStubAmount(Number(e.target.value))} className="w-full border border-slate-200 rounded-lg px-2.5 py-2" />
+                    <div className="flex justify-end gap-2 pt-1">
+                      <button type="button" onClick={() => setShowStubModal(false)} className="px-3.5 py-2 rounded-lg border border-slate-300 text-slate-700 font-semibold cursor-pointer">Cancel</button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          createStubDemand({ head: stubHead, gmcPid: stubPid, applicantName: stubApplicant, wardId: 'W-01', description: stubDesc, amount: stubAmount });
+                          setShowStubModal(false);
+                        }}
+                        className="px-4 py-2 rounded-lg bg-indigo-600 text-white font-semibold cursor-pointer"
+                      >
+                        Create Stub Demand
+                      </button>
+                    </div>
+                  </div>
+                </FormModal>
+              </>
+            )}
+          </div>
 
-          <div className="space-y-2.5">
-            {stubDemands.map((s) => (
-              <div key={s.id} className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3 text-xs">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono font-bold text-indigo-700">{s.id}</span>
-                    <StatusBadge label={`${s.head} (Stub)`} tone="amber" />
-                    <StatusBadge label={s.status} tone={s.status === 'Paid' ? 'emerald' : 'rose'} />
-                  </div>
-                  <div className="font-bold text-slate-900 mt-1">{s.applicantName} · {s.gmcPid}</div>
-                  <div className="text-slate-500">{s.description}</div>
-                </div>
-                <div className="flex items-center gap-3">
-                  <div className="text-right font-bold text-sm text-slate-900">{formatINR(s.amount)}</div>
-                  {s.status === 'Pending' ? (
-                    <button onClick={() => payStubDemand(s.id)} className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold cursor-pointer">
-                      Pay &amp; Receipt
-                    </button>
-                  ) : (
-                    <span className="font-mono text-[11px] text-emerald-700">{s.receiptNo}</span>
-                  )}
-                </div>
-              </div>
-            ))}
+          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                <tr>
+                  <th className="py-2.5 px-3 font-semibold">Demand ID &amp; Head</th>
+                  <th className="py-2.5 px-3 font-semibold">Applicant / PID</th>
+                  <th className="py-2.5 px-3 font-semibold">Description</th>
+                  <th className="py-2.5 px-3 font-semibold text-right">Amount</th>
+                  <th className="py-2.5 px-3 font-semibold">Status / Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {visibleStubDemands.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="py-6 text-center text-slate-500">
+                      No other revenue head demands in your scope.
+                    </td>
+                  </tr>
+                )}
+                {visibleStubDemands.slice((stubPage - 1) * 8, stubPage * 8).map((s) => (
+                  <tr key={s.id} className="hover:bg-slate-50">
+                    <td className="py-2.5 px-3">
+                      <div className="font-mono font-bold text-indigo-700">{s.id}</div>
+                      <div className="flex items-center gap-1 mt-0.5">
+                        <StatusBadge label={`${s.head} (Stub)`} tone="amber" />
+                        <StatusBadge label={s.status} tone={s.status === 'Paid' ? 'emerald' : 'rose'} />
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-3">
+                      <div className="font-bold text-slate-900">{s.applicantName}</div>
+                      <div className="font-mono text-[11px] text-slate-500">{s.gmcPid}</div>
+                    </td>
+                    <td className="py-2.5 px-3 text-slate-600">{s.description}</td>
+                    <td className="py-2.5 px-3 text-right font-bold text-slate-900">
+                      {s.status === 'Requested' ? <span className="text-slate-400 font-normal">Pending Assessment</span> : formatINR(s.amount)}
+                    </td>
+                    <td className="py-2.5 px-3">
+                      {s.status === 'Requested' ? (
+                        policy.canCreateStubDemand ? (
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="number"
+                              min={1}
+                              value={assessAmtMap[s.id] ?? 2500}
+                              onChange={(e) => setAssessAmtMap({ ...assessAmtMap, [s.id]: Number(e.target.value) })}
+                              className="w-20 border border-slate-200 rounded px-2 py-1 text-xs font-semibold"
+                            />
+                            <button
+                              onClick={() => approveServiceDemand(s.id, assessAmtMap[s.id] ?? 2500)}
+                              className="px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-semibold cursor-pointer"
+                            >
+                              Approve &amp; Bill
+                            </button>
+                          </div>
+                        ) : (
+                          <StatusBadge label="Awaiting Officer Assessment" tone="amber" />
+                        )
+                      ) : s.status === 'Pending' ? (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <UpiQrPaymentBox amount={s.amount} reference={s.id} label="UPI QR" compact />
+                          <button onClick={() => payStubDemand(s.id)} className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold cursor-pointer">
+                            Pay &amp; Receipt
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="font-mono text-[11px] text-emerald-700">{s.receiptNo}</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <TablePagination totalItems={visibleStubDemands.length} currentPage={stubPage} pageSize={8} onPageChange={setStubPage} />
           </div>
         </div>
       )}

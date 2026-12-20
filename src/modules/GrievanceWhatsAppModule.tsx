@@ -7,6 +7,7 @@ import { getRolePolicy } from '../engine/rbac';
 import { GrievanceTicket } from '../types/srms';
 import { DemoValueBadge, SectionHeader, StatusBadge, formatINR, getWardName } from '../components/SharedUi';
 import { FormModal } from '../components/FormModal';
+import { TablePagination } from '../components/TablePagination';
 
 interface ChatMsg {
   sender: 'citizen' | 'bot';
@@ -15,7 +16,7 @@ interface ChatMsg {
   actionButton?: { label: string; gmcPid: string; amount: number };
 }
 
-export const GrievanceWhatsAppModule: React.FC = () => {
+export const GrievanceWhatsAppModule: React.FC<{ fixedTab?: 'whatsapp' | 'grievance' | 'callcentre' }> = ({ fixedTab }) => {
   const navigate = useNavigate();
   const {
     persona,
@@ -37,11 +38,12 @@ export const GrievanceWhatsAppModule: React.FC = () => {
 
   const policy = getRolePolicy(persona?.roleId);
   const defaultGrvTab = policy.canUseWhatsAppBot ? 'whatsapp' : 'grievance';
-  const [tab, setTab] = useState<'whatsapp' | 'grievance' | 'callcentre'>(defaultGrvTab);
+  const [tab, setTab] = useState<'whatsapp' | 'grievance' | 'callcentre'>(fixedTab ?? defaultGrvTab);
+  const [grvPage, setGrvPage] = useState(1);
 
   useEffect(() => {
-    setTab(defaultGrvTab);
-  }, [defaultGrvTab]);
+    setTab(fixedTab ?? defaultGrvTab);
+  }, [fixedTab, defaultGrvTab]);
   const [ccForm, setCcForm] = useState({
     callerName: 'Rohan Kalita',
     callerPhone: '+91 98640 77123',
@@ -169,7 +171,7 @@ export const GrievanceWhatsAppModule: React.FC = () => {
         }
       />
 
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-2 flex-wrap">
+      <div className={fixedTab ? 'hidden' : 'flex items-center gap-2 border-b border-slate-200 pb-2 flex-wrap'}>
         {policy.canUseWhatsAppBot && (
           <button onClick={() => setTab('whatsapp')} className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${tab === 'whatsapp' ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 border border-slate-200'}`}>
             WhatsApp Simulator (Mobile)
@@ -313,7 +315,7 @@ export const GrievanceWhatsAppModule: React.FC = () => {
                 </div>
               ))}
             </div>
-            {visibleGrievances.slice(0, 20).map((g) => (
+            {visibleGrievances.slice((grvPage - 1) * 6, grvPage * 6).map((g) => (
               <div key={g.id} className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-2 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
@@ -349,6 +351,11 @@ export const GrievanceWhatsAppModule: React.FC = () => {
               </div>
             ))}
           </div>
+          {visibleGrievances.length > 0 && (
+            <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+              <TablePagination totalItems={visibleGrievances.length} currentPage={grvPage} pageSize={6} onPageChange={setGrvPage} />
+            </div>
+          )}
         </div>
       )}
 

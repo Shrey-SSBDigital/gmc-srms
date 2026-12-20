@@ -65,6 +65,7 @@ import {
   PaymentGatewayAdapter,
   calculateArvAndTax,
   computeExplainableRiskScore,
+  getMasterNumbers,
 } from '../adapters/externalAdapters';
 import { getAvailableTransitions, getNextSlaDeadline, getStageMeta } from '../engine/workflowEngine';
 import { TRANSLATIONS } from '../i18n/translations';
@@ -285,6 +286,8 @@ interface SrmsContextValue extends PersistedState {
   reuploadDocumentItem: (entityType: 'HOLDING_APP' | 'MUTATION', entityId: string, docId: string) => void;
   confirmAiReview: (question: string) => void;
   createStubDemand: (input: { head: StubDemandItem['head']; gmcPid: string; applicantName: string; wardId: string; description: string; amount: number }) => void;
+  requestServiceDemand: (input: { head: StubDemandItem['head']; gmcPid: string; wardId: string; description: string }) => void;
+  approveServiceDemand: (id: string, amount: number) => void;
   payStubDemand: (id: string) => void;
   submitGrievance: (input: {
     channel?: GrievanceTicket['channel'];
@@ -307,6 +310,7 @@ interface SrmsContextValue extends PersistedState {
     rules: { key: string; label: string; value: string; isDemoValue?: boolean }[]
   ) => void;
   approveOrRollbackMasterData: (id: string, status: 'APPROVED' | 'ARCHIVED') => void;
+  updateMasterDataRules: (id: string, rules: MasterDataVersion['rules'], effectiveFrom: string, changelog: string) => void;
   updateKnowledgeItemStatus: (id: string, status: KnowledgeItem['status']) => void;
   addKnowledgeItem: (title: string, department: string, sourceRef: string, content: string, keywords: string[]) => void;
   logAiQuery: (
@@ -509,8 +513,13 @@ export const SrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const resetDemoData = () => {
     localStorage.removeItem(STORAGE_KEY);
-    setState(buildInitialState());
-    showToast('Data reset to initial seed state.');
+    const fresh = buildInitialState();
+    setState((prev) => ({
+      ...fresh,
+      personaId: prev.personaId,
+      mfaVerifiedSession: prev.mfaVerifiedSession,
+    }));
+    showToast('All demo data reset to initial state.');
   };
 
   const scopedProperties = useMemo(() => {
@@ -821,6 +830,7 @@ export const SrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const nextMeta = getStageMeta(wf, nextStage);
 
     const ilrms = DharitreeIlrmsAdapter.verifyOwnership(prop.holdingNo ?? prop.gmcPid, input.newOwner);
+    const masterNums = getMasterNumbers(state.masterData);
     const igr = IgrAssamAdapter.verifyDeed(input.igrDeedRef);
     const mutId = `MUT-2026-${Math.floor(500 + Math.random() * 499)}`;
 
@@ -842,7 +852,7 @@ export const SrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
       dharitreeStatus: ilrms.status,
       igrDeedRef: input.igrDeedRef,
       igrMatched: igr.matched,
-      mutationFee: 500, // Demo value
+      mutationFee: masterNums.mutationFee,
       feePaid: true,
       currentStage: nextStage,
       assignedOfficer: 'Nandita Deka',
@@ -1188,7 +1198,8 @@ export const SrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const verified = targetProps.filter((p) => p.holdingNo !== null);
     const totalTax = verified.reduce((acc, p) => acc + p.annualTax, 0);
     const swm = verified.reduce((acc, p) => acc + p.swmCharge, 0);
-    const rebates = verified.filter((p) => p.rebateEligible).reduce((acc, p) => acc + p.annualTax * 0.05, 0);
+    const masterNums = getMasterNumbers(state.masterData);
+    const rebates = verified.filter((p) => p.rebateEligible).reduce((acc, p) => acc + p.annualTax * masterNums.earlyRebatePct, 0);
     const surcharge = totalTax * (Math.max(0, surchargeRatePct) / 100);
 
     const batch: DemandRollBatch = {
@@ -1990,6 +2001,56 @@ export const SrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     showToast(`Created ${input.head} demand (Stub).`);
   };
 
+  const requestServiceDemand: SrmsContextValue['requestServiceDemand'] = (input) => {
+    const item: StubDemandItem = {
+      id: `REQ-${Date.now().toString().slice(-5)}`,
+      ...input,
+      applicantName: persona?.name ?? 'Citizen / Business',
+      amount: 0,
+      status: 'Requested',
+      createdAt: new Date().toISOString(),
+    };
+    setState((prev) => ({
+      ...prev,
+      stubDemands: [item, ...prev.stubDemands],
+      auditLogs: appendAudit(prev.auditLogs, {
+        entityType: 'PAYMENT',
+        entityId: item.id,
+        actorId: persona?.id ?? '',
+        actorName: persona?.name ?? '',
+        actorRole: persona?.roleLabel ?? '',
+        action: 'REQUEST_SERVICE_DEMAND',
+        afterState: `${input.head} · Requested`,
+        remarks: `Submitted service request for ${input.head}: ${input.description}`,
+      }),
+    }));
+    showToast(`Submitted ${input.head} request (${item.id}). Awaiting officer fee assessment.`);
+  };
+
+  const approveServiceDemand: SrmsContextValue['approveServiceDemand'] = (id, amount) => {
+    const target = state.stubDemands.find((s) => s.id === id);
+    if (!target || amount <= 0) return;
+    setState((prev) => ({
+      ...prev,
+      stubDemands: prev.stubDemands.map((s) =>
+        s.id === id ? { ...s, amount, status: 'Pending' } : s
+      ),
+      auditLogs: appendAudit(prev.auditLogs, {
+        entityType: 'PAYMENT',
+        entityId: id,
+        actorId: persona?.id ?? '',
+        actorName: persona?.name ?? '',
+        actorRole: persona?.roleLabel ?? '',
+        action: 'APPROVE_SERVICE_DEMAND',
+        beforeState: 'Requested',
+        afterState: `Pending ₹${amount}`,
+        remarks: `Assessed fee ₹${amount} for ${target.head} (${target.applicantName})`,
+      }),
+    }));
+    pushNotif(['SMS', 'WhatsApp'], '+91 98640 11001', `Your ${target.head} request ${id} is approved. Payable amount: ₹${amount.toLocaleString()}.`);
+    showToast(`Approved ${id} and raised ₹${amount.toLocaleString()} bill.`);
+  };
+
   const payStubDemand: SrmsContextValue['payStubDemand'] = (id) => {
     const target = state.stubDemands.find((s) => s.id === id);
     if (!target) return;
@@ -2273,6 +2334,26 @@ export const SrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     showToast(`Master data ${id} marked ${status}.`);
   };
 
+  const updateMasterDataRules: SrmsContextValue['updateMasterDataRules'] = (id, rules, effectiveFrom, changelog) => {
+    setState((prev) => ({
+      ...prev,
+      masterData: prev.masterData.map((m) =>
+        m.id === id ? { ...m, rules, effectiveFrom, changelog, version: m.version + 1 } : m
+      ),
+      auditLogs: appendAudit(prev.auditLogs, {
+        entityType: 'MASTER_DATA',
+        entityId: id,
+        actorId: persona?.id ?? '',
+        actorName: persona?.name ?? '',
+        actorRole: persona?.roleLabel ?? '',
+        action: 'UPDATE_MASTER_DATA_FIELDS',
+        afterState: rules.map((r) => `${r.key}=${r.value}`).join(' | '),
+        remarks: changelog || `Updated ${id} master data rules`,
+      }),
+    }));
+    showToast(`Master Data ${id} updated & applied across demo.`);
+  };
+
   const updateKnowledgeItemStatus: SrmsContextValue['updateKnowledgeItemStatus'] = (id, status) => {
     setState((prev) => ({
       ...prev,
@@ -2414,6 +2495,8 @@ export const SrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         reuploadDocumentItem,
         confirmAiReview,
         createStubDemand,
+        requestServiceDemand,
+        approveServiceDemand,
         payStubDemand,
         submitGrievance,
         resolveGrievance,
@@ -2423,6 +2506,7 @@ export const SrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         saveWorkflowDefinition,
         proposeMasterDataVersion,
         approveOrRollbackMasterData,
+        updateMasterDataRules,
         updateKnowledgeItemStatus,
         addKnowledgeItem,
         logAiQuery,

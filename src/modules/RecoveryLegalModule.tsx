@@ -8,8 +8,10 @@ import { getRolePolicy } from '../engine/rbac';
 import { LegalNoticeCase } from '../types/srms';
 import { DemoValueBadge, SectionHeader, StatusBadge, formatINR, getWardName } from '../components/SharedUi';
 import { FormModal } from '../components/FormModal';
+import { UpiQrPaymentBox } from '../components/UpiQrPaymentBox';
+import { TablePagination } from '../components/TablePagination';
 
-export const RecoveryLegalModule: React.FC = () => {
+export const RecoveryLegalModule: React.FC<{ fixedTab?: 'defaulters' | 'legal' | 'field_collector' }> = ({ fixedTab }) => {
   const navigate = useNavigate();
   const {
     persona,
@@ -31,10 +33,10 @@ export const RecoveryLegalModule: React.FC = () => {
       ? 'legal'
       : 'defaulters';
 
-  const [tab, setTab] = useState<'defaulters' | 'legal' | 'field_collector'>(defaultRecTab);
+  const [tab, setTab] = useState<'defaulters' | 'legal' | 'field_collector'>(fixedTab ?? defaultRecTab);
   useEffect(() => {
-    setTab(defaultRecTab);
-  }, [defaultRecTab]);
+    setTab(fixedTab ?? defaultRecTab);
+  }, [fixedTab, defaultRecTab]);
 
   const [noticeType, setNoticeType] = useState<LegalNoticeCase['noticeType']>('Demand Notice');
   const [legalProvision, setLegalProvision] = useState('GMC Act Sec. 184 (Property Tax Demand)');
@@ -50,6 +52,8 @@ export const RecoveryLegalModule: React.FC = () => {
   const [defTopN, setDefTopN] = useState(15);
   const [partialAmtMap, setPartialAmtMap] = useState<Record<string, number>>({});
   const [planInputMap, setPlanInputMap] = useState<Record<string, string>>({});
+  const [defPage, setDefPage] = useState(1);
+  const [noticePage, setNoticePage] = useState(1);
 
   const topDefaulters = useMemo(() => {
     return scopedProperties
@@ -114,7 +118,7 @@ export const RecoveryLegalModule: React.FC = () => {
         }
       />
 
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-2 flex-wrap">
+      <div className={fixedTab ? 'hidden' : 'flex items-center gap-2 border-b border-slate-200 pb-2 flex-wrap'}>
         {(policy.canReviewDefaultersAndNotices || policy.canEnforceAttachmentOrSealing || policy.canViewCommandDashboard) && (
           <button onClick={() => setTab('defaulters')} className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${tab === 'defaulters' ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 border border-slate-200'}`}>
             Defaulter Recovery ({topDefaulters.length})
@@ -179,7 +183,7 @@ export const RecoveryLegalModule: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {topDefaulters.map((d) => (
+                {topDefaulters.slice((defPage - 1) * 8, defPage * 8).map((d) => (
                   <React.Fragment key={d.gmcPid}>
                     <tr className="hover:bg-slate-50">
                       <td className="py-2.5 px-3">
@@ -226,6 +230,7 @@ export const RecoveryLegalModule: React.FC = () => {
               </tbody>
             </table>
           </div>
+          <TablePagination totalItems={topDefaulters.length} currentPage={defPage} pageSize={8} onPageChange={setDefPage} />
         </div>
       )}
 
@@ -248,7 +253,7 @@ export const RecoveryLegalModule: React.FC = () => {
               <option value="Building Charge">Building Charge</option>
             </select>
           </div>
-          {filteredNotices.map((n) => (
+          {filteredNotices.slice((noticePage - 1) * 6, noticePage * 6).map((n) => (
             <div key={n.id} className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
@@ -286,7 +291,13 @@ export const RecoveryLegalModule: React.FC = () => {
               {/* Partial Payment & Payment Plan Tracking */}
               {(policy.canPayOrObjectNotice || policy.canReviewDefaultersAndNotices) && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs pt-1">
-                  <div className="flex gap-1.5">
+                  <div className="flex gap-1.5 items-center flex-wrap">
+                    <UpiQrPaymentBox
+                      amount={partialAmtMap[n.noticeNo] ?? Math.round(n.arrearsAmount / 2)}
+                      reference={n.noticeNo}
+                      label="Notice Payment UPI QR"
+                      compact
+                    />
                     <input
                       type="number"
                       min={100}
@@ -306,7 +317,13 @@ export const RecoveryLegalModule: React.FC = () => {
                       Pay Partial
                     </button>
                   </div>
-                  <div className="flex gap-1.5">
+                  <div className="flex gap-1.5 items-center flex-wrap">
+                    <UpiQrPaymentBox
+                      amount={partialAmtMap[n.noticeNo] ?? Math.round(n.arrearsAmount / 2)}
+                      reference={n.noticeNo}
+                      label="Notice Payment UPI QR"
+                      compact
+                    />
                     <input
                       value={planInputMap[n.id] ?? ''}
                       onChange={(e) => setPlanInputMap({ ...planInputMap, [n.id]: e.target.value })}
@@ -386,6 +403,12 @@ export const RecoveryLegalModule: React.FC = () => {
               )}
             </div>
           ))}
+        </div>
+      )}
+
+      {tab === 'legal' && filteredNotices.length > 0 && (
+        <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+          <TablePagination totalItems={filteredNotices.length} currentPage={noticePage} pageSize={6} onPageChange={setNoticePage} />
         </div>
       )}
 

@@ -111,6 +111,69 @@ export const NotificationAdapter = {
   },
 };
 
+export function parseMasterNumbersList(value: string | undefined): number[] {
+  if (!value) return [];
+  const matches = value.replace(/,/g, '').match(/\d+(?:\.\d+)?/g);
+  return matches ? matches.map(Number).filter((n) => !Number.isNaN(n)) : [];
+}
+
+export function getMasterNumbers(masterData: MasterDataVersion[]) {
+  const arv = masterData.find((m) => m.category === 'ARV_RATES' && m.status === 'APPROVED');
+  const pnl = masterData.find((m) => m.category === 'PENALTY_MATRIX' && m.status === 'APPROVED');
+  const reb = masterData.find((m) => m.category === 'REBATE_LATE_FEE' && m.status === 'APPROVED');
+
+  const ruleVal = (m: MasterDataVersion | undefined, key: string) => m?.rules.find((r) => r.key === key)?.value;
+
+  const roadNums = parseMasterNumbersList(ruleVal(arv, 'ROAD_RATES'));
+  const roadANums = parseMasterNumbersList(ruleVal(arv, 'ROAD_A_RATE'));
+  const usageNums = parseMasterNumbersList(ruleVal(arv, 'USAGE_FACTORS'));
+  const constNums = parseMasterNumbersList(ruleVal(arv, 'CONST_FACTORS'));
+  const ageNums = parseMasterNumbersList(ruleVal(arv, 'AGE_FACTORS'));
+  const taxSwmNums = parseMasterNumbersList(ruleVal(arv, 'TAX_SWM'));
+
+  const tlNoneNums = parseMasterNumbersList(ruleVal(pnl, 'TL_NONE'));
+  const tlExpNums = parseMasterNumbersList(ruleVal(pnl, 'TL_EXP'));
+  const tlSuspNums = parseMasterNumbersList(ruleVal(pnl, 'TL_SUSP'));
+  const hrdUnauthNums = parseMasterNumbersList(ruleVal(pnl, 'HRD_UNAUTH'));
+  const mutFeeNums = parseMasterNumbersList(ruleVal(pnl, 'MUT_TL_FEE'));
+
+  const rebateNums = parseMasterNumbersList(ruleVal(reb, 'EARLY_REBATE'));
+  const lateFeeNums = parseMasterNumbersList(ruleVal(reb, 'LATE_FEE'));
+
+  return {
+    roadRates: {
+      A: roadANums[0] ?? roadNums[0] ?? 4,
+      B: roadNums[1] ?? 3,
+      C: roadNums[2] ?? 2,
+    },
+    usageFactors: {
+      residential: usageNums[0] ?? 1.0,
+      commercial: usageNums[1] ?? 2.0,
+      industrial: usageNums[2] ?? 1.5,
+    },
+    constFactors: {
+      RCC: constNums[0] ?? 1.0,
+      'semi-pucca': constNums[1] ?? 0.8,
+      kutcha: constNums[2] ?? 0.6,
+    },
+    ageFactors: {
+      lt10: ageNums[0] ?? 1.0,
+      y10to25: ageNums[1] ?? 0.9,
+      gt25: ageNums[2] ?? 0.8,
+    },
+    taxPct: (taxSwmNums[0] ?? 12) / 100,
+    swmCharge: taxSwmNums[1] ?? 600,
+    tlNonePenalty: tlNoneNums[0] ?? 5000,
+    tlExpiredBase: tlExpNums[0] ?? 2000,
+    tlExpiredPerDay: tlExpNums[1] ?? 50,
+    tlSuspendedPenalty: tlSuspNums[0] ?? 10000,
+    hoardingUnauthPenalty: hrdUnauthNums[0] ?? 10000,
+    mutationFee: mutFeeNums[0] ?? 500,
+    earlyRebatePct: (rebateNums[0] ?? 5) / 100,
+    lateFeePct: (lateFeeNums[0] ?? 1) / 100,
+  };
+}
+
 /**
  * Exact Demo Formula per Working Assumptions:
  * ARV = builtUpArea * monthlyRate * 12 * usageFactor * constructionFactor * ageFactor
@@ -130,34 +193,23 @@ export function calculateArvAndTax(
   },
   arvMaster?: MasterDataVersion
 ) {
-  const rateMap: Record<Property['roadCategory'], number> = { A: 4, B: 3, C: 2 };
-  const usageMap: Record<Property['usageType'], number> = {
-    residential: 1.0,
-    commercial: 2.0,
-    industrial: 1.5,
-  };
-  const constMap: Record<Property['constructionType'], number> = {
-    RCC: 1.0,
-    'semi-pucca': 0.8,
-    kutcha: 0.6,
-  };
-  const ageFactor = params.buildingAgeYears < 10 ? 1.0 : params.buildingAgeYears <= 25 ? 0.9 : 0.8;
-  const roadARule = arvMaster?.rules.find((r) => r.key === 'ROAD_A_RATE');
-  const parsedRoadA = roadARule ? parseFloat(roadARule.value.replace(/[^0-9.]/g, '')) : NaN;
-  const effectiveRateMap: Record<Property['roadCategory'], number> = {
-    ...rateMap,
-    A: !Number.isNaN(parsedRoadA) && parsedRoadA > 0 ? parsedRoadA : rateMap.A,
-  };
-  const monthlyRate = effectiveRateMap[params.roadCategory];
-  const usageFactor = usageMap[params.usageType];
-  const constructionFactor = constMap[params.constructionType];
-  const versionBump = !roadARule && arvMaster ? 1 + (arvMaster.version - 1) * 0.05 : 1;
+  const nums = getMasterNumbers(arvMaster ? [arvMaster] : []);
+  const ageFactor =
+    params.buildingAgeYears < 10
+      ? nums.ageFactors.lt10
+      : params.buildingAgeYears <= 25
+        ? nums.ageFactors.y10to25
+        : nums.ageFactors.gt25;
+
+  const monthlyRate = nums.roadRates[params.roadCategory];
+  const usageFactor = nums.usageFactors[params.usageType];
+  const constructionFactor = nums.constFactors[params.constructionType];
 
   const annualArv = Math.round(
-    params.builtUpAreaSqFt * monthlyRate * 12 * usageFactor * constructionFactor * ageFactor * versionBump
+    params.builtUpAreaSqFt * monthlyRate * 12 * usageFactor * constructionFactor * ageFactor
   );
-  const annualTax = Math.round(annualArv * 0.12);
-  const swmCharge = 600;
+  const annualTax = Math.round(annualArv * nums.taxPct);
+  const swmCharge = nums.swmCharge;
   return {
     annualArv,
     annualTax,

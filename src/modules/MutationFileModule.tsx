@@ -1,14 +1,17 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Bot, CheckCircle2, FolderKanban, Plus, RotateCcw, Scale, Search, X } from 'lucide-react';
 import { useSrms } from '../context/SrmsContext';
 import { getRolePolicy } from '../engine/rbac';
+import { getMasterNumbers } from '../adapters/externalAdapters';
 import { canRoleActOnStage, computeSlaStatus, getAvailableTransitions, getStageMeta } from '../engine/workflowEngine';
 import { MutationCase } from '../types/srms';
 import { DemoValueBadge, QrCodeSvg, SectionHeader, StatusBadge, formatINR, getWardName } from '../components/SharedUi';
 import { FormModal } from '../components/FormModal';
+import { UpiQrPaymentBox } from '../components/UpiQrPaymentBox';
+import { TablePagination } from '../components/TablePagination';
 
-export const MutationFileModule: React.FC = () => {
+export const MutationFileModule: React.FC<{ fixedTab?: 'mutations' | 'file_tracking' | 'documents' }> = ({ fixedTab }) => {
   const navigate = useNavigate();
   const {
     persona,
@@ -16,6 +19,7 @@ export const MutationFileModule: React.FC = () => {
     mutations,
     holdingApps,
     workflows,
+    masterData,
     auditLogs,
     allDocuments,
     submitMutationCase,
@@ -25,13 +29,20 @@ export const MutationFileModule: React.FC = () => {
     escalateOverdueFiles,
   } = useSrms();
 
-  const [tab, setTab] = useState<'mutations' | 'file_tracking' | 'documents'>('mutations');
+  const [tab, setTab] = useState<'mutations' | 'file_tracking' | 'documents'>(fixedTab ?? 'mutations');
+  useEffect(() => {
+    if (fixedTab) setTab(fixedTab);
+  }, [fixedTab]);
   const [showNew, setShowNew] = useState(false);
   const [remarksMap, setRemarksMap] = useState<Record<string, string>>({});
   const [certModal, setCertModal] = useState<MutationCase | null>(null);
   const [ftSearch, setFtSearch] = useState('');
   const [mutFilter, setMutFilter] = useState<'ALL' | 'OPEN' | 'OVERDUE' | 'CLOSED'>('OPEN');
+  const [mutPage, setMutPage] = useState(1);
+  const [ftPage, setFtPage] = useState(1);
+  const [docPage, setDocPage] = useState(1);
   const policy = getRolePolicy(persona?.roleId);
+  const mutationFee = useMemo(() => getMasterNumbers(masterData).mutationFee, [masterData]);
 
   const [form, setForm] = useState({
     gmcPid: 'GMC-EVZ-W04-0016',
@@ -120,7 +131,7 @@ export const MutationFileModule: React.FC = () => {
         f.gmcPid.toLowerCase().includes(q) ||
         f.applicant.toLowerCase().includes(q)
     );
-  }, [mutations, holdingApps, ftSearch]);
+  }, [myMutations, myHoldingApps, ftSearch]);
 
   return (
     <div className="space-y-5">
@@ -159,7 +170,7 @@ export const MutationFileModule: React.FC = () => {
         }
       />
 
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-2 flex-wrap">
+      <div className={fixedTab ? 'hidden' : 'flex items-center gap-2 border-b border-slate-200 pb-2 flex-wrap'}>
         <button
           onClick={() => setTab('mutations')}
           className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
@@ -257,18 +268,24 @@ export const MutationFileModule: React.FC = () => {
                   </label>
                 </div>
               </div>
+              <UpiQrPaymentBox
+                amount={mutationFee}
+                reference={`MUT-FEE-${form.gmcPid}`}
+                label="Mutation Application Fee (UPI QR)"
+                compact
+              />
               <div className="flex justify-end gap-2">
                 <button type="button" onClick={() => setShowNew(false)} className="px-3.5 py-2 rounded-lg border border-slate-300 text-slate-700 text-xs font-semibold cursor-pointer">
                   Cancel
                 </button>
                 <button type="submit" className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 cursor-pointer">
-                  Pay ₹500 Fee &amp; Submit Mutation
+                  Pay {formatINR(mutationFee)} Fee &amp; Submit Mutation
                 </button>
               </div>
             </form>
           </FormModal>
 
-          {visibleMutations.slice(0, 12).map((m) => {
+          {visibleMutations.slice((mutPage - 1) * 6, mutPage * 6).map((m) => {
             const mutWf =
               workflows.find((w) => w.workflowId === m.workflowId && w.version === m.workflowVersion) ?? workflows[1];
             const stageMeta = getStageMeta(mutWf, m.currentStage);
@@ -421,6 +438,11 @@ export const MutationFileModule: React.FC = () => {
               </div>
             );
           })}
+          {visibleMutations.length > 0 && (
+            <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+              <TablePagination totalItems={visibleMutations.length} currentPage={mutPage} pageSize={6} onPageChange={setMutPage} />
+            </div>
+          )}
         </div>
       )}
 
@@ -452,7 +474,7 @@ export const MutationFileModule: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {unifiedFiles.map((f) => {
+                  {unifiedFiles.slice((ftPage - 1) * 8, ftPage * 8).map((f) => {
                     const sla = computeSlaStatus(f.slaDeadline, f.isEnd);
                     return (
                       <tr key={f.ftn} className="hover:bg-slate-50">
@@ -478,6 +500,7 @@ export const MutationFileModule: React.FC = () => {
                 </tbody>
               </table>
             </div>
+            <TablePagination totalItems={unifiedFiles.length} currentPage={ftPage} pageSize={8} onPageChange={setFtPage} />
           </div>
 
           <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-2">
@@ -514,7 +537,7 @@ export const MutationFileModule: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {allDocuments.map((d) => (
+              {allDocuments.slice((docPage - 1) * 10, docPage * 10).map((d) => (
                 <tr key={d.id} className="hover:bg-slate-50">
                   <td className="py-2.5 px-3">
                     <div className="font-semibold text-slate-900">{d.name}</div>
@@ -544,6 +567,7 @@ export const MutationFileModule: React.FC = () => {
               ))}
             </tbody>
           </table>
+          <TablePagination totalItems={allDocuments.length} currentPage={docPage} pageSize={10} onPageChange={setDocPage} />
         </div>
       )}
 
